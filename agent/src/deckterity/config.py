@@ -3,7 +3,6 @@ import shutil
 import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 from typing import Any, Literal
 
@@ -208,10 +207,11 @@ def load_deck(p: Path) -> Deck:
 
 
 def example_path() -> Path:
-    rs = resources.files("deckterity") / EXAMPLE_FILE
-    if rs.is_file():
-        return Path(str(rs))
-    return Path(__file__).resolve().parents[2] / EXAMPLE_FILE
+    hr = Path(__file__).resolve()
+    pk = hr.parent / EXAMPLE_FILE
+    if pk.is_file():
+        return pk
+    return hr.parents[2] / EXAMPLE_FILE
 
 
 def ensure_deck_file(home: Path) -> Path:

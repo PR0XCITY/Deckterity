@@ -112,12 +112,12 @@ class Runtime:
 def platform_runtime(se: Settings) -> Runtime:
     ob = ObsController(se.obs_ws_url, se.obs_ws_password.get_secret_value())
     ps: list[StateProvider] = [SystemProvider(), ObsProvider(ob)]
-    if sys.platform != "win32":
-        raise SystemExit("deckterity run needs Windows")
-    from deckterity.actions.windows import WindowsBackend  # noqa: PLC0415
-    from deckterity.state.windows import AudioProvider, MediaProvider  # noqa: PLC0415
+    if sys.platform == "win32":
+        from deckterity.actions.windows import WindowsBackend  # noqa: PLC0415
+        from deckterity.state.windows import AudioProvider, MediaProvider  # noqa: PLC0415
 
-    return Runtime(WindowsBackend(ob), [AudioProvider(), MediaProvider(), *ps])
+        return Runtime(WindowsBackend(ob), [AudioProvider(), MediaProvider(), *ps])
+    raise SystemExit("deckterity run needs Windows")
 
 
 def write_errors(es: list[str], ou: TextIO) -> None:

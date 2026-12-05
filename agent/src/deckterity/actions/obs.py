@@ -20,7 +20,7 @@ class ObsController:
     def __init__(self, url: str, pw: str, fc: ClientFactory = default_factory) -> None:
         u = urlsplit(url)
         if u.scheme not in {"ws", "wss"} or not u.hostname:
-            raise ValueError("OBS_WS_URL must be a ws:// or wss:// url")
+            raise ValueError("OBS_WS_URL must use the ws or wss scheme")
         self._host = u.hostname
         self._port = u.port or DEFAULT_OBS_PORT
         self._password = pw
