@@ -1,3 +1,4 @@
+import logging
 import threading
 from collections.abc import Callable
 from contextlib import suppress
@@ -6,6 +7,7 @@ from urllib.parse import urlsplit
 
 DEFAULT_OBS_PORT = 4455
 OBS_TIMEOUT_S = 3
+LIBRARY_LOGGER = "obsws_python"
 
 ClientFactory = Callable[..., Any]
 
@@ -16,8 +18,15 @@ def default_factory(**kw: Any) -> Any:
     return obsws_python.ReqClient(**kw)
 
 
+def silence_library_logs() -> None:
+    lg = logging.getLogger(LIBRARY_LOGGER)
+    lg.setLevel(logging.CRITICAL + 1)
+    lg.propagate = False
+
+
 class ObsController:
     def __init__(self, url: str, pw: str, fc: ClientFactory = default_factory) -> None:
+        silence_library_logs()
         u = urlsplit(url)
         if u.scheme not in {"ws", "wss"} or not u.hostname:
             raise ValueError("OBS_WS_URL must use the ws or wss scheme")

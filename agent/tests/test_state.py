@@ -1,3 +1,4 @@
+import logging
 from typing import Any, ClassVar
 
 import pytest
@@ -178,3 +179,14 @@ async def test_obs_provider_maps_status() -> None:
         "obs.recording": True,
         "obs.streaming": True,
     }
+
+
+def test_obs_library_logs_are_silenced(capsys: pytest.CaptureFixture[str]) -> None:
+    make_obs()
+    lg = logging.getLogger("obsws_python.baseclient.ObsClient")
+    lg.info("Connecting with parameters: password='hunter2'")
+    lg.exception("ConnectionRefusedError")
+    cp = capsys.readouterr()
+    assert "hunter2" not in cp.out + cp.err
+    assert "ConnectionRefusedError" not in cp.out + cp.err
+    assert not lg.isEnabledFor(logging.CRITICAL)
