@@ -1,0 +1,134 @@
+import asyncio
+import base64
+import io
+import socket
+from pathlib import Path
+
+import pytest
+from cryptography import x509
+
+from deckterity import cli
+from deckterity.cli import TerminalPrompt, lan_host, main, run_pair
+from deckterity.pki import cert_fp
+from deckterity.settings import load_settings
+from deckterity.store import DeviceStore
+from tests.phone import Phone, b64url_bytes, parse_invite
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        p: int = s.getsockname()[1]
+    return p
+
+
+def env_for(home: Path) -> dict[str, str]:
+    return {
+        "DECKTERITY_HOME": str(home),
+        "DECKTERITY_BIND": "127.0.0.1",
+        "DECKTERITY_PAIR_PORT": str(free_port()),
+    }
+
+
+async def wait_for_uri(ou: io.StringIO) -> str:
+    for _ in range(200):
+        for ln in ou.getvalue().splitlines():
+            if ln.startswith("deckterity://"):
+                return ln
+        await asyncio.sleep(0.02)
+    raise AssertionError("no pairing uri printed")
+
+
+def answer(tx: str) -> object:
+    def read() -> str:
+        return tx
+
+    return read
+
+
+async def drive_pair(home: Path, tx: str) -> tuple[int, str, list[dict[str, object]], Phone]:
+    se = load_settings(env_for(home))
+    ou = io.StringIO()
+    tk = asyncio.create_task(run_pair(se, ou, TerminalPrompt(ou, answer(tx)), wn=False))  # type: ignore[arg-type]
+
+    q = parse_invite(await wait_for_uri(ou))
+    assert q["h"] == "127.0.0.1"
+    assert q["m"] == "47821"
+    fp, t = b64url_bytes(q["fp"]), b64url_bytes(q["t"])
+    ph = Phone()
+    ms = await ph.pair(int(q["p"]), fp, ph.request(t, fp, nm="Old Phone"))
+    rc = await asyncio.wait_for(tk, 10)
+    return rc, ou.getvalue(), ms, ph
+
+
+async def test_full_pair_flow_with_prompt(tmp_path: Path) -> None:
+    rc, out, ms, ph = await drive_pair(tmp_path, "y\n")
+
+    assert rc == 0
+    sas = ms[0]["sas"]
+    assert f"Approve Old Phone with code {sas}? [y/N]" in out
+    assert ms[1]["type"] == "pair_ok"
+    assert f"Paired Old Phone as {ms[1]['device_id']}" in out
+
+    der = base64.b64decode(str(ms[1]["cert"]))
+    c = x509.load_der_x509_certificate(der)
+    assert c.public_key().public_numbers() == ph.key.public_key().public_numbers()
+
+    st = DeviceStore(tmp_path / "deckterity.db")
+    d = st.find_by_fp(cert_fp(der))
+    st.close()
+    assert d is not None
+    assert d.name == "Old Phone"
+
+
+@pytest.mark.parametrize("tx", ["n\n", "\n", "yes please\n", ""])
+async def test_pair_flow_anything_but_y_denies(tmp_path: Path, tx: str) -> None:
+    rc, out, ms, _ = await drive_pair(tmp_path, tx)
+    assert rc == 1
+    assert [m["type"] for m in ms] == ["pair_pending", "pair_denied"]
+    assert "Pairing did not complete." in out
+
+
+def test_device_management_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ev = env_for(tmp_path)
+    assert main(["devices"], ev) == 0
+    assert "No paired devices." in capsys.readouterr().out
+
+    st = DeviceStore(tmp_path / "deckterity.db")
+    st.add("dev-1", "Pixel", "ab" * 32, 1_700_000_000)
+    st.close()
+
+    assert main(["devices"], ev) == 0
+    out = capsys.readouterr().out
+    assert "dev-1" in out
+    assert "Pixel" in out
+    assert "active" in out
+
+    assert main(["grant", "dev-1", "remote-input", "on"], ev) == 0
+    assert "remote-input on for dev-1" in capsys.readouterr().out
+    assert main(["grant", "dev-1", "remote-input", "off"], ev) == 0
+    capsys.readouterr()
+
+    assert main(["revoke", "dev-1"], ev) == 0
+    assert "Revoked dev-1" in capsys.readouterr().out
+    assert main(["devices"], ev) == 0
+    assert "revoked" in capsys.readouterr().out
+
+    assert main(["grant", "dev-1", "remote-input", "on"], ev) == 1
+    assert main(["revoke", "missing"], ev) == 1
+
+
+def test_parser_rejects_unknown_capability() -> None:
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["grant", "x", "admin", "on"])
+
+
+def test_lan_host() -> None:
+    assert lan_host("192.168.5.5") == "192.168.5.5"
+    h = lan_host("0.0.0.0")
+    assert socket.inet_aton(h)
+
+
+def test_formatting() -> None:
+    assert cli.fmt_ts(None) == "-"
+    assert cli.fmt_ts(0) == "1970-01-01 00:00"
