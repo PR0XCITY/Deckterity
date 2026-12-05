@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import Literal, Protocol
 
 MouseButton = Literal["left", "right"]
+RadioKind = Literal["bluetooth", "wifi"]
 
 
 class Backend(Protocol):
@@ -24,6 +25,10 @@ class Backend(Protocol):
     def obs_toggle_record(self) -> None: ...
 
     def obs_toggle_stream(self) -> None: ...
+
+    def toggle_radio(self, kd: RadioKind) -> None: ...
+
+    def run_script(self, nm: str) -> None: ...
 
     def pointer(self, dx: int, dy: int) -> None: ...
 

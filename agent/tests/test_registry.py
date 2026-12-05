@@ -36,6 +36,9 @@ def test_registry_covers_the_spec_table() -> None:
         "obs.record_toggle": "button",
         "obs.stream_toggle": "button",
         "system.lock": "button",
+        "bluetooth.toggle": "button",
+        "wifi.toggle": "button",
+        "script.run": "button",
     }
 
 
@@ -116,3 +119,20 @@ def test_backend_failures_propagate() -> None:
 )
 def test_parse_combo(cb: str, vk: tuple[int, ...]) -> None:
     assert parse_combo(cb) == vk
+
+
+def test_radio_and_script_actions() -> None:
+    assert run("bluetooth.toggle") == [BackendCall("toggle_radio", ("bluetooth",))]
+    assert run("wifi.toggle") == [BackendCall("toggle_radio", ("wifi",))]
+    assert run("script.run", {"name": "Backup now.ps1"}) == [
+        BackendCall("run_script", ("Backup now.ps1",))
+    ]
+
+
+@pytest.mark.parametrize(
+    "nm",
+    [r"..\evil.ps1", "a/b.bat", "x.exe", "run.ps1 ", ".ps1", "a" * 61 + ".cmd", "c:x.bat"],
+)
+def test_script_names_are_bounded(nm: str) -> None:
+    with pytest.raises(ValidationError):
+        bind_action("script.run", {"name": nm})

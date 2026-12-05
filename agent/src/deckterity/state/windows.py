@@ -10,6 +10,7 @@ from winrt.windows.media.control import (
 )
 
 from deckterity.actions.windows import ensure_com
+from deckterity.radios import read_radios_async
 from deckterity.state.hub import StateValue
 
 MAX_MEDIA_TEXT = 120
@@ -53,3 +54,10 @@ class MediaProvider:
                 "artist": str(pr.artist or "")[:MAX_MEDIA_TEXT],
             }
         }
+
+
+class RadioProvider:
+    name = "radio"
+
+    async def poll(self) -> dict[str, StateValue]:
+        return dict(await read_radios_async())

@@ -2,7 +2,7 @@ import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from deckterity.actions.backend import MouseButton
+from deckterity.actions.backend import MouseButton, RadioKind
 
 
 class FakeActionError(RuntimeError):
@@ -56,6 +56,12 @@ class FakeBackend:
 
     def obs_toggle_stream(self) -> None:
         self._record("obs_toggle_stream")
+
+    def toggle_radio(self, kd: RadioKind) -> None:
+        self._record("toggle_radio", kd)
+
+    def run_script(self, nm: str) -> None:
+        self._record("run_script", nm)
 
     def pointer(self, dx: int, dy: int) -> None:
         self._record("pointer", dx, dy)

@@ -2,6 +2,7 @@ import sys
 
 assert sys.platform == "win32"  # noqa: S101
 
+import asyncio
 import ctypes
 import subprocess
 import threading
@@ -14,8 +15,10 @@ from pathlib import Path
 import comtypes
 from pycaw.pycaw import AudioUtilities
 
-from deckterity.actions.backend import MouseButton
+from deckterity.actions.backend import MouseButton, RadioKind
 from deckterity.actions.obs import ObsController
+from deckterity.radios import toggle_radio_async
+from deckterity.scripts import SCRIPT_SUFFIXES, script_command
 
 INPUT_MOUSE = 0
 INPUT_KEYBOARD = 1
@@ -112,8 +115,9 @@ def send_inputs(xs: Sequence[Input]) -> None:
 
 
 class WindowsBackend:
-    def __init__(self, ob: ObsController) -> None:
+    def __init__(self, ob: ObsController, sd: Path) -> None:
         self._obs = ob
+        self._scripts = sd
 
     def send_keys(self, vk: Sequence[int]) -> None:
         dn = [key_input(k, 0, vk_flags(k)) for k in vk]
@@ -164,6 +168,20 @@ class WindowsBackend:
 
     def obs_toggle_stream(self) -> None:
         self._obs.toggle_stream()
+
+    def toggle_radio(self, kd: RadioKind) -> None:
+        asyncio.run(toggle_radio_async(kd))
+
+    def run_script(self, nm: str) -> None:
+        p = self._scripts / nm
+        if p.name != nm or p.suffix.lower() not in SCRIPT_SUFFIXES or not p.is_file():
+            raise FileNotFoundError(nm)
+        subprocess.Popen(  # noqa: S603
+            script_command(nm),
+            cwd=self._scripts,
+            close_fds=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
 
     def pointer(self, dx: int, dy: int) -> None:
         send_inputs([mouse_input(dx, dy, 0, MOUSEEVENTF_MOVE)])

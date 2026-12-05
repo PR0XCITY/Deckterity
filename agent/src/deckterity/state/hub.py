@@ -20,6 +20,8 @@ STATE_TYPES: Mapping[str, StateType] = MappingProxyType(
         "obs.scene": "text",
         "obs.recording": "bool",
         "obs.streaming": "bool",
+        "radio.bluetooth": "bool",
+        "radio.wifi": "bool",
     }
 )
 

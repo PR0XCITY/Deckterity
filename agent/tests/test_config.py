@@ -289,3 +289,19 @@ def test_ensure_deck_file_copies_example_once(tmp_path: Path) -> None:
     p.write_text(PAGE + item(), encoding="utf-8")
     assert ensure_deck_file(tmp_path / "home").read_text(encoding="utf-8").startswith("[[page]]")
     assert "media.next" in p.read_text(encoding="utf-8")
+
+
+def test_radio_buttons_and_script_items_are_valid() -> None:
+    dk = parse_deck(
+        deck(
+            item(id="bt", action="bluetooth.toggle", state="radio.bluetooth"),
+            item(id="wf", action="wifi.toggle", state="radio.wifi", col=1),
+            item(id="sc", action="script.run", args={"name": "deploy.bat"}, col=2),
+        )
+    )
+    assert set(dk.bindings) == {"bt", "wf", "sc"}
+
+
+@pytest.mark.parametrize("nm", ["../deploy.bat", "deploy.exe", "deploy"])
+def test_script_run_name_checked_at_load(nm: str) -> None:
+    assert "args.name" in errors_of(deck(item(action="script.run", args={"name": nm})))

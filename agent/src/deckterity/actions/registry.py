@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deckterity.actions.backend import Backend
+from deckterity.scripts import SCRIPT_RE
 
 ActionKind = Literal["button", "slider"]
 
@@ -119,6 +120,10 @@ class SceneArgs(ActionArgs):
     name: str = Field(min_length=1, max_length=256)
 
 
+class ScriptArgs(ActionArgs):
+    name: str = Field(pattern=SCRIPT_RE)
+
+
 Handler = Callable[[Backend, ActionArgs, int | None], None]
 
 
@@ -193,6 +198,19 @@ def lock_system(be: Backend, ar: ActionArgs, v: int | None) -> None:
     be.lock()
 
 
+def toggle_bluetooth(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    be.toggle_radio("bluetooth")
+
+
+def toggle_wifi(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    be.toggle_radio("wifi")
+
+
+def run_script(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    if isinstance(ar, ScriptArgs):
+        be.run_script(ar.name)
+
+
 def build_registry() -> Mapping[str, ActionSpec]:
     ss = [
         ActionSpec("media.play_pause", "button", NoArgs, key_handler(VK_MEDIA_PLAY_PAUSE)),
@@ -211,6 +229,9 @@ def build_registry() -> Mapping[str, ActionSpec]:
         ActionSpec("obs.record_toggle", "button", NoArgs, obs_record),
         ActionSpec("obs.stream_toggle", "button", NoArgs, obs_stream),
         ActionSpec("system.lock", "button", NoArgs, lock_system),
+        ActionSpec("bluetooth.toggle", "button", NoArgs, toggle_bluetooth),
+        ActionSpec("wifi.toggle", "button", NoArgs, toggle_wifi),
+        ActionSpec("script.run", "button", ScriptArgs, run_script),
     ]
     return MappingProxyType({s.name: s for s in ss})
 

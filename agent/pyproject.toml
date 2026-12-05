@@ -19,7 +19,9 @@ dependencies = [
     "winrt-runtime>=3.2; sys_platform == 'win32'",
     "winrt-Windows.Foundation>=3.2; sys_platform == 'win32'",
     "winrt-Windows.Media.Control>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Devices.Radios>=3.2; sys_platform == 'win32'",
     "qrcode[png]>=8",
+    "tomli-w>=1.2",
 ]
 
 [project.scripts]
@@ -55,6 +57,8 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 [tool.ruff.lint.per-file-ignores]
 "src/deckterity/actions/windows.py" = ["E402"]
 "src/deckterity/state/windows.py" = ["E402"]
+"src/deckterity/radios.py" = ["E402"]
+"src/deckterity/editor/apps.py" = ["E402"]
 "tests/**" = ["S101", "S104", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.mypy]
@@ -64,7 +68,12 @@ ignore_missing_imports = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["deckterity.actions.windows", "deckterity.state.windows"]
+module = [
+    "deckterity.actions.windows",
+    "deckterity.state.windows",
+    "deckterity.radios",
+    "deckterity.editor.apps",
+]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
@@ -76,7 +85,13 @@ addopts = "-ra --strict-markers"
 [tool.coverage.run]
 branch = true
 source = ["deckterity"]
-omit = ["*/deckterity/actions/windows.py", "*/deckterity/state/windows.py"]
+omit = [
+    "*/deckterity/actions/windows.py",
+    "*/deckterity/state/windows.py",
+    "*/deckterity/radios.py",
+    "*/deckterity/editor/apps.py",
+    "*/deckterity/editor/window.py",
+]
 
 [tool.coverage.report]
 fail_under = 80
