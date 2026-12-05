@@ -1,0 +1,6 @@
+{
+  "server_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvXxzuIsum0ztpiAistqL4TGTpbVu3Cbn33hC4kzQtesGBa2nvag6xqK4DX4xQED6R/8WuDushc7bAURRu3znGg==",
+  "client_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdgyfjtTpbzMHKCAQq6lzN0L1263Hy8fRVa5e5qPdoOndyuefpSSBbVpT1+MX4DWkzkdekiEJ35OMCwTBgV2FGg==",
+  "token_b64url": "AAECAwQFBgcICQoLDA0ODw",
+  "sas": "498557"
+}

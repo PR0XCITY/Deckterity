@@ -4,5 +4,8 @@ useDefault = true
 [[allowlists]]
 description = "Public SAS cross-language test vector token"
 condition = "AND"
-paths = ['''^agent/tests/fixtures/sas_vector\.json$''']
+paths = [
+  '''^agent/tests/fixtures/sas_vector\.json$''',
+  '''^android/app/src/test/resources/sas_vector\.json$''',
+]
 regexes = ['''^AAECAwQFBgcICQoLDA0ODw$''']
