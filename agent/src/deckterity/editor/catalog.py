@@ -71,6 +71,16 @@ CHOICES: tuple[Choice, ...] = (
         "wifi.toggle", "Wi-Fi on / off", "System", "button", "wifi", "wifi.toggle", "radio.wifi"
     ),
     Choice("system.lock", "Lock PC", "System", "button", "lock", "system.lock"),
+    Choice("system.sleep", "Sleep", "System", "button", "sleep", "system.sleep"),
+    Choice("system.shutdown", "Shut down (30 s)", "System", "button", "power", "system.shutdown"),
+    Choice(
+        "system.shutdown_cancel",
+        "Cancel shutdown",
+        "System",
+        "button",
+        "cancel",
+        "system.shutdown_cancel",
+    ),
     Choice("obs.scene", "OBS scene", "OBS", "button", "scene", "obs.scene", arg="scene"),
     Choice(
         "obs.record_toggle",
@@ -127,6 +137,8 @@ ICONS: tuple[str, ...] = (
     "chat",
     "star",
     "power",
+    "sleep",
+    "cancel",
     "settings",
     "camera",
     "code",

@@ -4,6 +4,7 @@ assert sys.platform == "win32"  # noqa: S101
 
 import asyncio
 import ctypes
+import os
 import subprocess
 import threading
 import webbrowser
@@ -17,6 +18,8 @@ from pycaw.pycaw import AudioUtilities
 
 from deckterity.actions.backend import MouseButton, RadioKind
 from deckterity.actions.obs import ObsController
+from deckterity.power import sleep_soon
+from deckterity.power_commands import cancel_shutdown_command, shutdown_command
 from deckterity.radios import toggle_radio_async
 from deckterity.scripts import SCRIPT_SUFFIXES, script_command
 from deckterity.store_apps import store_app_command
@@ -41,6 +44,8 @@ CLICKS = {
 }
 
 ULONG_PTR = ctypes.c_size_t
+ERROR_NO_SHUTDOWN_IN_PROGRESS = 1116
+CANCEL_OK = frozenset({0, ERROR_NO_SHUTDOWN_IN_PROGRESS})
 
 
 class MouseInput(ctypes.Structure):
@@ -164,6 +169,15 @@ class WindowsBackend:
         if not user32.LockWorkStation():
             raise ctypes.WinError(ctypes.get_last_error())
 
+    def sleep(self) -> None:
+        sleep_soon()
+
+    def shutdown(self) -> None:
+        run_fixed(shutdown_command(os.environ))
+
+    def cancel_shutdown(self) -> None:
+        run_fixed(cancel_shutdown_command(os.environ), CANCEL_OK)
+
     def obs_scene(self, nm: str) -> None:
         self._obs.set_scene(nm)
 
@@ -211,3 +225,11 @@ class WindowsBackend:
                     key_input(0, cu, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
                 ]
         send_inputs(xs)
+
+
+def run_fixed(cm: list[str], ok: frozenset[int] = frozenset({0})) -> None:
+    r = subprocess.run(  # noqa: S603
+        cm, capture_output=True, timeout=10, check=False, creationflags=subprocess.CREATE_NO_WINDOW
+    )
+    if r.returncode not in ok:
+        raise OSError(f"{Path(cm[0]).name} exited with {r.returncode}")

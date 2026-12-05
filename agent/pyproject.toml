@@ -60,6 +60,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 "src/deckterity/radios.py" = ["E402"]
 "src/deckterity/editor/apps.py" = ["E402"]
 "src/deckterity/shortcuts.py" = ["E402"]
+"src/deckterity/power.py" = ["E402"]
 "tests/**" = ["S101", "S104", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.mypy]
@@ -75,6 +76,7 @@ module = [
     "deckterity.radios",
     "deckterity.editor.apps",
     "deckterity.shortcuts",
+    "deckterity.power",
 ]
 disallow_untyped_calls = false
 
@@ -93,6 +95,7 @@ omit = [
     "*/deckterity/radios.py",
     "*/deckterity/editor/apps.py",
     "*/deckterity/shortcuts.py",
+    "*/deckterity/power.py",
     "*/deckterity/editor/window.py",
 ]
 

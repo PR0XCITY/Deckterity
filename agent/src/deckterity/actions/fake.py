@@ -51,6 +51,15 @@ class FakeBackend:
     def lock(self) -> None:
         self._record("lock")
 
+    def sleep(self) -> None:
+        self._record("sleep")
+
+    def shutdown(self) -> None:
+        self._record("shutdown")
+
+    def cancel_shutdown(self) -> None:
+        self._record("cancel_shutdown")
+
     def obs_scene(self, nm: str) -> None:
         self._record("obs_scene", nm)
 

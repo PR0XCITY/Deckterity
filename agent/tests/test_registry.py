@@ -37,6 +37,9 @@ def test_registry_covers_the_spec_table() -> None:
         "obs.record_toggle": "button",
         "obs.stream_toggle": "button",
         "system.lock": "button",
+        "system.sleep": "button",
+        "system.shutdown": "button",
+        "system.shutdown_cancel": "button",
         "bluetooth.toggle": "button",
         "wifi.toggle": "button",
         "script.run": "button",
@@ -157,3 +160,9 @@ def test_store_app_action() -> None:
 def test_store_app_ids_are_bounded(aid: str) -> None:
     with pytest.raises(ValidationError):
         bind_action("app.open_store", {"app_id": aid})
+
+
+def test_power_actions() -> None:
+    assert run("system.sleep") == [BackendCall("sleep")]
+    assert run("system.shutdown") == [BackendCall("shutdown")]
+    assert run("system.shutdown_cancel") == [BackendCall("cancel_shutdown")]

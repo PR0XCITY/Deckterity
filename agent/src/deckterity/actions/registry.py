@@ -208,6 +208,18 @@ def lock_system(be: Backend, ar: ActionArgs, v: int | None) -> None:
     be.lock()
 
 
+def sleep_system(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    be.sleep()
+
+
+def shutdown_system(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    be.shutdown()
+
+
+def cancel_shutdown(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    be.cancel_shutdown()
+
+
 def toggle_bluetooth(be: Backend, ar: ActionArgs, v: int | None) -> None:
     be.toggle_radio("bluetooth")
 
@@ -240,6 +252,9 @@ def build_registry() -> Mapping[str, ActionSpec]:
         ActionSpec("obs.record_toggle", "button", NoArgs, obs_record),
         ActionSpec("obs.stream_toggle", "button", NoArgs, obs_stream),
         ActionSpec("system.lock", "button", NoArgs, lock_system),
+        ActionSpec("system.sleep", "button", NoArgs, sleep_system),
+        ActionSpec("system.shutdown", "button", NoArgs, shutdown_system),
+        ActionSpec("system.shutdown_cancel", "button", NoArgs, cancel_shutdown),
         ActionSpec("bluetooth.toggle", "button", NoArgs, toggle_bluetooth),
         ActionSpec("wifi.toggle", "button", NoArgs, toggle_wifi),
         ActionSpec("script.run", "button", ScriptArgs, run_script),

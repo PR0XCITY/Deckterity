@@ -12,6 +12,7 @@ class DeckIconsTest {
         "play_pause", "next", "prev", "volume", "volume_up", "volume_down", "volume_off", "mic", "app",
         "script", "link", "keyboard", "bluetooth", "wifi", "lock", "scene", "record", "stream", "music",
         "cpu", "memory", "terminal", "folder", "game", "chat", "star", "power", "settings", "camera", "code",
+        "sleep", "cancel",
     )
 
     @Test
