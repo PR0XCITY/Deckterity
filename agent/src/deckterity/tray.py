@@ -2,7 +2,6 @@ import sys
 
 assert sys.platform == "win32"  # noqa: S101
 
-import concurrent.futures
 import ctypes
 import subprocess
 import threading
@@ -16,10 +15,6 @@ import winerror
 from PIL import Image, ImageDraw
 
 from deckterity.cli import launch_args, shortcut_target
-from deckterity.log import get_logger
-from deckterity.pair_view import run_pair_view
-from deckterity.pair_window import PairWindow
-from deckterity.pairing import PairResult
 from deckterity.service import AgentService
 from deckterity.settings import Settings
 from deckterity.shortcuts import Launch, set_startup, startup_link
@@ -32,8 +27,6 @@ TILE = (16, 20, 34, 255)
 STATUS_POLL_S = 2.0
 MB_ICONINFORMATION = 0x40
 DETACHED = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-
-log = get_logger(__name__)
 
 
 def draw_icon() -> Image.Image:
@@ -89,8 +82,7 @@ class TrayApp:
             pystray.Menu(
                 pystray.MenuItem(self.status_text, None, enabled=False),
                 pystray.Menu.SEPARATOR,
-                pystray.MenuItem("Pair a phone", self.pair, default=True, enabled=self.can_pair),
-                pystray.MenuItem("Open editor", self.open_editor),
+                pystray.MenuItem("Open editor", self.open_editor, default=True),
                 pystray.MenuItem(
                     "Start with Windows", self.toggle_startup, checked=self.starts_with_windows
                 ),
@@ -108,7 +100,7 @@ class TrayApp:
         if self._service.error is not None:
             ic.notify(self._service.status, TITLE)
         else:
-            ic.notify("Running in the background. Right-click the tray icon for options.", TITLE)
+            ic.notify("Running in the background. Click the tray icon to open the editor.", TITLE)
         st = self._service.status
         while not self._quit.wait(STATUS_POLL_S):
             if self._service.status != st:
@@ -118,30 +110,8 @@ class TrayApp:
     def status_text(self, it: Any) -> str:
         return self._service.status
 
-    def can_pair(self, it: Any) -> bool:
-        return self._service.running and not self._service.pairing
-
     def starts_with_windows(self, it: Any) -> bool:
         return startup_link().is_file()
-
-    def pair(self, ic: Any, it: Any) -> None:
-        fu = self._service.pair(PairWindow(run_pair_view))
-        if fu is None:
-            ic.notify(self._service.status, TITLE)
-            return
-        fu.add_done_callback(self.paired)
-
-    def paired(self, fu: "concurrent.futures.Future[PairResult | None]") -> None:
-        if fu.cancelled():
-            return
-        ex = fu.exception()
-        if ex is not None:
-            log.error("pairing_failed", error_type=type(ex).__name__)
-            self._icon.notify("Could not start pairing.", TITLE)
-            return
-        r = fu.result()
-        if r is not None:
-            self._icon.notify(f"Paired {r.name}.", TITLE)
 
     def open_editor(self, ic: Any, it: Any) -> None:
         subprocess.Popen(launch_args("editor"), close_fds=True)  # noqa: S603

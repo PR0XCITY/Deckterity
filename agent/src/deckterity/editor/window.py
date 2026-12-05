@@ -24,6 +24,8 @@ from deckterity.editor.model import (
     PageDraft,
     save_draft,
 )
+from deckterity.editor.pair_view import PairView
+from deckterity.editor.pairing import EditorPairing
 from deckterity.scripts import list_scripts
 
 BG = "#0f1115"
@@ -40,12 +42,14 @@ GAP = 10
 RADIUS = 18
 TITLE = "Deckterity deck editor"
 MIN_CANVAS = 10
+PAIR_POLL_MS = 200
+PAIR_JOIN_S = 3.0
 
 ARG_LABELS = {
     "path": "App",
     "app_id": "Store app",
     "combo": "Shortcut (e.g. ctrl+shift+m)",
-    "url": "Website (https://…)",
+    "url": "Website (https://â€¦)",
     "scene": "OBS scene name",
     "process": "App process (e.g. spotify.exe)",
     "script": "Script",
@@ -53,7 +57,7 @@ ARG_LABELS = {
 
 
 def choice_title(c: Choice) -> str:
-    return f"{c.group}  ·  {c.title}"
+    return f"{c.group}  Â·  {c.title}"
 
 
 def rounded_points(x0: float, y0: float, x1: float, y1: float, r: float) -> list[float]:
@@ -123,8 +127,9 @@ def apply_theme(rt: tk.Tk) -> None:
 
 
 class EditorApp:
-    def __init__(self, rt: tk.Tk, dp: Path, sd: Path, ia: InstalledApps) -> None:
+    def __init__(self, rt: tk.Tk, dp: Path, sd: Path, ia: InstalledApps, pa: EditorPairing) -> None:
         self.root = rt
+        self.pairing = pa
         self.deck_path = dp
         self.scripts = sd
         self.apps = ia.exe
@@ -154,6 +159,7 @@ class EditorApp:
         self.refresh_pages()
         self.show_form(None)
         rt.protocol("WM_DELETE_WINDOW", self.on_close)
+        rt.after(PAIR_POLL_MS, self.poll_pairing)
 
     def build(self) -> None:
         tp = ttk.Frame(self.root, padding=(PAD, PAD, PAD, 0))
@@ -171,6 +177,7 @@ class EditorApp:
             tp, text="Delete page", style="Danger.TButton", command=self.on_remove_page
         ).pack(side="left", padx=3)
         ttk.Button(tp, text="Save", style="Accent.TButton", command=self.on_save).pack(side="right")
+        ttk.Button(tp, text="Pair a phone", command=self.on_pair).pack(side="right", padx=6)
 
         md = ttk.Frame(self.root, padding=PAD)
         md.pack(fill="both", expand=True)
@@ -422,7 +429,7 @@ class EditorApp:
         if ch.arg == "path":
             ns = sorted({*self.apps, *self.store}, key=str.lower)
             ttk.Combobox(af, textvariable=self.arg_var, values=ns).pack(fill="x")
-            ttk.Button(af, text="Browse for an .exe…", command=self.on_browse).pack(
+            ttk.Button(af, text="Browse for an .exeâ€¦", command=self.on_browse).pack(
                 fill="x", pady=(6, 0)
             )
         elif ch.arg == "app_id":
@@ -606,7 +613,7 @@ class EditorApp:
             return False
         self.dirty = False
         self.root.title(TITLE)
-        self.status("Saved. Your phone updates automatically while deckterity run is going.")
+        self.status("Saved. Your phone updates automatically while Deckterity is running.")
         return True
 
     def on_close(self) -> None:
@@ -618,6 +625,30 @@ class EditorApp:
                 return
         self.root.destroy()
 
+    def on_pair(self) -> None:
+        if not self.pairing.start():
+            self.status("A pairing window is already open.")
+            return
+        self.status("Getting the pairing code ready…")
+
+    def poll_pairing(self) -> None:
+        pw = self.pairing.next_window()
+        if pw is not None:
+            PairView(self.root, pw)
+            self.status("Scan the code with your phone.")
+        er = self.pairing.next_error()
+        if er is not None:
+            messagebox.showerror(
+                "Cannot pair",
+                "Pairing could not start. Close any other pairing window and try again.",
+                parent=self.root,
+            )
+            self.status("Pairing could not start.")
+        r = self.pairing.next_result()
+        if r is not None:
+            self.status(f"Paired {r.name}.")
+        self.root.after(PAIR_POLL_MS, self.poll_pairing)
+
     def changed(self, ms: str) -> None:
         self.dirty = True
         self.root.title(f"{TITLE} *")
@@ -628,7 +659,8 @@ class EditorApp:
         self.status_var.set(ms)
 
 
-def run_editor(dp: Path, sd: Path, ia: InstalledApps) -> None:
+def run_editor(dp: Path, sd: Path, ia: InstalledApps, pa: EditorPairing) -> None:
     rt = tk.Tk()
-    EditorApp(rt, dp, sd, ia)
+    EditorApp(rt, dp, sd, ia, pa)
     rt.mainloop()
+    pa.join(PAIR_JOIN_S)

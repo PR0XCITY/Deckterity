@@ -300,9 +300,10 @@ def cmd_editor(se: Settings, ou: TextIO) -> int:
         ou.write(f"{dp} is invalid, fix it before editing:\n")
         write_errors(e.errors, ou)
         return 2
+    from deckterity.editor.pairing import EditorPairing  # noqa: PLC0415
     from deckterity.editor.window import run_editor  # noqa: PLC0415
 
-    run_editor(dp, ensure_scripts_dir(se.home), installed_apps())
+    run_editor(dp, ensure_scripts_dir(se.home), installed_apps(), EditorPairing(se))
     return 0
 
 

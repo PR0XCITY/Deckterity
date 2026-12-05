@@ -102,7 +102,7 @@ omit = [
     "*/deckterity/power.py",
     "*/deckterity/editor/window.py",
     "*/deckterity/tray.py",
-    "*/deckterity/pair_view.py",
+    "*/deckterity/editor/pair_view.py",
 ]
 
 [tool.coverage.report]
