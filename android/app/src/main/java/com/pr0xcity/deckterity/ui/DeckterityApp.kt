@@ -26,7 +26,7 @@ fun DeckterityApp(vm: AppViewModel = viewModel()) {
             when {
                 !rd -> Box(modifier = Modifier.fillMaxSize())
                 cu == null || pairing -> PairScreen(ps, vm::onScanned)
-                else -> ConnectionScreen(cu, ss, vm::onScanned, vm::forget)
+                else -> MainNav(cu, ss, vm::onScanned, vm::forget)
             }
         }
     }
