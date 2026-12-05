@@ -4,25 +4,39 @@ import com.pr0xcity.deckterity.net.TlsClients
 import com.pr0xcity.deckterity.protocol.Ack
 import com.pr0xcity.deckterity.protocol.ClientMessage
 import com.pr0xcity.deckterity.protocol.Codec
+import com.pr0xcity.deckterity.protocol.Click
+import com.pr0xcity.deckterity.protocol.ErrorCode
 import com.pr0xcity.deckterity.protocol.ErrorReply
 import com.pr0xcity.deckterity.protocol.Hello
 import com.pr0xcity.deckterity.protocol.Layout
+import com.pr0xcity.deckterity.protocol.MouseButton
 import com.pr0xcity.deckterity.protocol.Ping
+import com.pr0xcity.deckterity.protocol.PointerMove
 import com.pr0xcity.deckterity.protocol.Pong
+import com.pr0xcity.deckterity.protocol.Press
+import com.pr0xcity.deckterity.protocol.Scroll
+import com.pr0xcity.deckterity.protocol.SliderMove
 import com.pr0xcity.deckterity.protocol.StateUpdate
+import com.pr0xcity.deckterity.protocol.TypeText
 import com.pr0xcity.deckterity.protocol.Welcome
 import com.pr0xcity.deckterity.store.PairedPc
 import com.pr0xcity.deckterity.store.PairingStore
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.X509KeyManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
@@ -39,6 +53,10 @@ class SessionClient(
     private val backoff = Backoff()
     private val linkState = MutableStateFlow<Link>(Link.Idle)
     private val layoutState = MutableStateFlow<Layout?>(null)
+    private val valuesState = MutableStateFlow<Map<String, JsonElement>>(emptyMap())
+    private val errorEvents = MutableSharedFlow<ErrorCode>(extraBufferCapacity = ERROR_BUFFER)
+    private val seq = AtomicLong()
+    private val pressSentAt = PressClock()
     private var paired = pc
     private var job: Job? = null
 
@@ -48,6 +66,9 @@ class SessionClient(
     val deviceId: String = pc.deviceId
     val link: StateFlow<Link> = linkState.asStateFlow()
     val layout: StateFlow<Layout?> = layoutState.asStateFlow()
+    val values: StateFlow<Map<String, JsonElement>> = valuesState.asStateFlow()
+    val errors: SharedFlow<ErrorCode> = errorEvents.asSharedFlow()
+    val latency = LatencyStats()
 
     fun start(sc: CoroutineScope) {
         if (job == null) job = sc.launch(block = ::runLoop)
@@ -61,7 +82,33 @@ class SessionClient(
         linkState.value = Link.Idle
     }
 
-    fun send(m: ClientMessage): Boolean = socket?.send(Codec.encode(m)) ?: false
+    fun press(id: String) {
+        val sq = seq.getAndIncrement()
+        pressSentAt.mark(sq, nowMs())
+        send(Press(id, sq))
+    }
+
+    fun slide(id: String, v: Int) {
+        send(SliderMove(id, v.coerceIn(0, MAX_PERCENT), seq.getAndIncrement()))
+    }
+
+    fun pointer(dx: Int, dy: Int) {
+        send(PointerMove(dx, dy))
+    }
+
+    fun click(b: MouseButton) {
+        send(Click(b))
+    }
+
+    fun scroll(dy: Int) {
+        send(Scroll(dy))
+    }
+
+    fun type(tx: String) {
+        for (ck in tx.chunked(MAX_TEXT)) send(TypeText(ck))
+    }
+
+    private fun send(m: ClientMessage): Boolean = socket?.send(Codec.encode(m)) ?: false
 
     private suspend fun runLoop(cs: CoroutineScope) {
         var nsd = false
@@ -125,7 +172,9 @@ class SessionClient(
             when (m) {
                 is Layout -> layoutState.value = m
                 is Pong -> pong(m)
-                is StateUpdate, is Ack, is ErrorReply -> Unit
+                is StateUpdate -> merge(m)
+                is Ack -> ack(m)
+                is ErrorReply -> errorEvents.tryEmit(m.code)
                 else -> ws.cancel()
             }
         }
@@ -147,7 +196,21 @@ class SessionClient(
             welcomed = true
             backoff.reset()
             layoutState.value = m.layout
+            valuesState.value = emptyMap()
             linkState.value = Link.Online(m.caps.remoteInput, null)
+        }
+
+        private fun merge(m: StateUpdate) {
+            val nx = valuesState.value.toMutableMap()
+            for ((k, v) in m.values) {
+                if (v is JsonNull) nx.remove(k) else nx[k] = v
+            }
+            valuesState.value = nx
+        }
+
+        private fun ack(m: Ack) {
+            val st = pressSentAt.take(m.seq) ?: return
+            latency.add(nowMs() - st)
         }
 
         private fun pong(m: Pong) {
@@ -164,6 +227,9 @@ class SessionClient(
         private const val PING_EVERY_MS = 5_000L
         private const val DISCOVERY_MS = 5_000L
         private const val NANOS_PER_MS = 1_000_000L
+        private const val ERROR_BUFFER = 8
+        private const val MAX_PERCENT = 100
+        private const val MAX_TEXT = 256
         private val REFUSALS = setOf(1008, 4000)
     }
 }
