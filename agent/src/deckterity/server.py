@@ -29,11 +29,14 @@ from deckterity.protocol import (
     Text,
     ack,
     error,
+    layout,
     parse_client,
     pong,
+    state,
     welcome,
 )
 from deckterity.ratelimit import RateConfig, SessionLimiter, Verdict
+from deckterity.state.hub import StateHub, StateValue
 from deckterity.store import Device, DeviceStore
 
 SESSION_PATH = "/v1"
@@ -74,6 +77,7 @@ class Session:
     ws: ServerConnection
     remote_input: bool
     limiter: SessionLimiter
+    ready: bool = False
     opened: float = field(default_factory=time.monotonic)
 
 
@@ -100,12 +104,19 @@ def common_name(c: x509.Certificate) -> str | None:
 
 class SessionServer:
     def __init__(
-        self, st: DeviceStore, dk: Deck, be: Backend, cf: ServerConfig | None = None
+        self,
+        st: DeviceStore,
+        dk: Deck,
+        be: Backend,
+        hb: StateHub | None = None,
+        cf: ServerConfig | None = None,
     ) -> None:
         self._store = st
         self._deck = dk
         self._backend = be
+        self._hub = hb
         self._cfg = cf or ServerConfig()
+        self._hub_task: asyncio.Task[None] | None = None
         self._sessions: dict[str, Session] = {}
         self._server: Server | None = None
         self._refresher: asyncio.Task[None] | None = None
@@ -129,6 +140,9 @@ class SessionServer:
             process_request=check_path,
         )
         self._refresher = asyncio.create_task(self._refresh_loop())
+        if self._hub is not None:
+            self._hub.subscribe(self.push_state)
+            self._hub_task = asyncio.create_task(self._hub.run())
         pt: int = next(iter(self._server.sockets)).getsockname()[1]
         log.info("server_started", port=pt)
         return pt
@@ -138,9 +152,10 @@ class SessionServer:
             await self._server.wait_closed()
 
     async def close(self) -> None:
-        if self._refresher is not None:
-            self._refresher.cancel()
-            self._refresher = None
+        for t in (self._refresher, self._hub_task):
+            if t is not None:
+                t.cancel()
+        self._refresher = self._hub_task = None
         if self._server is not None:
             self._server.close()
             await self._server.wait_closed()
@@ -214,7 +229,23 @@ class SessionServer:
             return False
 
         await self._send(ss, welcome(ss.device_id, ss.remote_input, self._deck.public()))
+        sn = self._hub.snapshot if self._hub is not None else {}
+        if sn:
+            await self._send(ss, state(sn))
+        ss.ready = True
         return True
+
+    def set_deck(self, dk: Deck) -> None:
+        self._deck = dk
+        self._broadcast(layout(dk.public()))
+
+    def push_state(self, ch: dict[str, StateValue]) -> None:
+        self._broadcast(state(ch))
+
+    def _broadcast(self, tx: str) -> None:
+        for ss in list(self._sessions.values()):
+            if ss.ready:
+                self._spawn(ss.ws.send(tx))
 
     async def _loop(self, ss: Session) -> None:
         async for rw in ss.ws:
@@ -261,16 +292,17 @@ class SessionServer:
         await self._run_remote(ss, ms)
 
     async def _run_item(self, ss: Session, ms: Press | Slider, t0: float) -> None:
-        it = self._deck.find(ms.id)
+        fd = self._deck.find(ms.id)
         kd = "button" if isinstance(ms, Press) else "slider"
-        if it is None or it.kind != kd or it.action is None:
+        it, ba = fd if fd is not None else (None, None)
+        if it is None or ba is None or it.kind != kd:
             await self._send(ss, error("unknown_item", ms.seq))
             return
 
         v = ms.value if isinstance(ms, Slider) else None
-        ok = await self._call(self._backend.run_action, it.action, it.args, v)
+        ok = await self._call(ba.run, self._backend, v)
         el = round((time.perf_counter() - t0) * 1000, 3)
-        log.info("action", device_id=ss.device_id, item=it.id, action=it.action, ms=el, ok=ok)
+        log.info("action", device_id=ss.device_id, item=it.id, action=ba.spec.name, ms=el, ok=ok)
         if ok:
             await self._send(ss, ack(ms.seq, el))
         else:

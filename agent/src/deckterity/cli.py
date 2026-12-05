@@ -4,18 +4,24 @@ import io
 import socket
 import sys
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TextIO
 
-from deckterity.actions.fake import FakeBackend
-from deckterity.config import builtin_deck
+from deckterity.actions.backend import Backend
+from deckterity.actions.obs import ObsController
+from deckterity.config import DECK_FILE, ConfigError, DeckWatcher, ensure_deck_file, load_deck
+from deckterity.discovery import Advertiser
 from deckterity.log import configure_logging, get_logger
-from deckterity.pairing import Approver, PairingService, PairInvite
+from deckterity.pairing import Approver, PairingService, PairInvite, b64url
 from deckterity.pki import default_vault, load_or_create_pki, server_tls_context
 from deckterity.qr import render_ascii, render_png, show_window
 from deckterity.server import SessionServer
 from deckterity.settings import Settings, load_settings
+from deckterity.state.hub import StateHub, StateProvider, SystemProvider
+from deckterity.state.obs import ObsProvider
 from deckterity.store import Device, DeviceStore
 
 DB_FILE = "deckterity.db"
@@ -96,19 +102,81 @@ async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> i
     return 0
 
 
-async def run_server(se: Settings, ou: TextIO) -> int:
-    pk = load_or_create_pki(se.home, pc_name(), default_vault())
+@dataclass(frozen=True)
+class Runtime:
+    backend: Backend
+    providers: Sequence[StateProvider]
+    advertise: bool = True
+
+
+def platform_runtime(se: Settings) -> Runtime:
+    ob = ObsController(se.obs_ws_url, se.obs_ws_password.get_secret_value())
+    ps: list[StateProvider] = [SystemProvider(), ObsProvider(ob)]
+    if sys.platform != "win32":
+        raise SystemExit("deckterity run needs Windows")
+    from deckterity.actions.windows import WindowsBackend  # noqa: PLC0415
+    from deckterity.state.windows import AudioProvider, MediaProvider  # noqa: PLC0415
+
+    return Runtime(WindowsBackend(ob), [AudioProvider(), MediaProvider(), *ps])
+
+
+def write_errors(es: list[str], ou: TextIO) -> None:
+    for e in es:
+        ou.write(f"  - {e}\n")
+
+
+async def run_server(se: Settings, ou: TextIO, rt: Runtime | None = None) -> int:
+    dp = ensure_deck_file(se.home)
+    try:
+        dk = load_deck(dp)
+    except ConfigError as e:
+        ou.write(f"{dp} is invalid:\n")
+        write_errors(e.errors, ou)
+        return 2
+
+    r = rt or platform_runtime(se)
+    pc = pc_name()
+    pk = load_or_create_pki(se.home, pc, default_vault())
     st = DeviceStore(se.home / DB_FILE)
-    sv = SessionServer(st, builtin_deck(), FakeBackend())
+    sv = SessionServer(st, dk, r.backend, StateHub(r.providers))
+    wt = DeckWatcher(dp, sv.set_deck)
+    ad: Advertiser | None = None
     try:
         pt = await sv.start(se.bind, se.port, server_tls_context(pk, se.home / "pki", mtls=True))
-        log.warning("simulated_backend", detail="actions are recorded, not executed")
+        wt.start()
+        if r.advertise:
+            ad = await advertise(pc, lan_host(se.bind), pt, b64url(pk.server_spki_sha256))
         ou.write(f"Deckterity listening on {se.bind}:{pt}\n")
         ou.flush()
         await sv.wait_closed()
     finally:
+        wt.stop()
+        if ad is not None:
+            await ad.stop()
         await sv.close()
         st.close()
+    return 0
+
+
+async def advertise(pc: str, ip: str, pt: int, fp: str) -> Advertiser | None:
+    ad = Advertiser(pc, ip, pt, fp)
+    try:
+        await ad.start()
+    except OSError as e:
+        log.warning("discovery_failed", error_type=type(e).__name__)
+        return None
+    return ad
+
+
+def cmd_check_config(p: Path, ou: TextIO) -> int:
+    try:
+        dk = load_deck(p)
+    except ConfigError as e:
+        ou.write(f"{p} is invalid:\n")
+        write_errors(e.errors, ou)
+        return 1
+    ni = sum(len(pg.item) for pg in dk.config.page)
+    ou.write(f"{p} is valid: {len(dk.config.page)} pages, {ni} items\n")
     return 0
 
 
@@ -159,6 +227,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr = sp.add_parser("pair", help="pair a new phone")
     pr.add_argument("--no-window", action="store_true", help="only show the QR in the terminal")
     sp.add_parser("run", help="run the agent server")
+    cc = sp.add_parser("check-config", help="validate a deck config file")
+    cc.add_argument("path", nargs="?", type=Path, help="defaults to deck.toml in the agent home")
     sp.add_parser("devices", help="list paired devices")
     rv = sp.add_parser("revoke", help="revoke a paired device")
     rv.add_argument("device_id")
@@ -175,20 +245,14 @@ def utf8_stdout() -> TextIO:
     return sys.stdout
 
 
-def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> int:
-    ar = build_parser().parse_args(av)
-    se = load_settings(ev)
-    configure_logging(se.home, se.log_level)
-    ou = utf8_stdout()
+def run_agent(se: Settings, ou: TextIO) -> int:
+    try:
+        return asyncio.run(run_server(se, ou))
+    except KeyboardInterrupt:
+        return 0
 
-    if ar.command == "pair":
-        return asyncio.run(run_pair(se, ou, TerminalPrompt(ou), wn=not ar.no_window))
-    if ar.command == "run":
-        try:
-            return asyncio.run(run_server(se, ou))
-        except KeyboardInterrupt:
-            return 0
 
+def manage_devices(se: Settings, ar: argparse.Namespace, ou: TextIO) -> int:
     st = DeviceStore(se.home / DB_FILE)
     try:
         if ar.command == "devices":
@@ -198,3 +262,18 @@ def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> in
         return cmd_grant(st, ar.device_id, ar.state == "on", ou)
     finally:
         st.close()
+
+
+def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> int:
+    ar = build_parser().parse_args(av)
+    se = load_settings(ev)
+    configure_logging(se.home, se.log_level)
+    ou = utf8_stdout()
+
+    if ar.command == "pair":
+        return asyncio.run(run_pair(se, ou, TerminalPrompt(ou), wn=not ar.no_window))
+    if ar.command == "check-config":
+        return cmd_check_config(ar.path or se.home / DECK_FILE, ou)
+    if ar.command == "run":
+        return run_agent(se, ou)
+    return manage_devices(se, ar, ou)

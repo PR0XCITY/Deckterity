@@ -92,3 +92,11 @@ def error(cd: ErrorCode, sq: int | None = None) -> str:
     if sq is None:
         return encode({"type": "error", "code": cd})
     return encode({"type": "error", "code": cd, "seq": sq})
+
+
+def layout(ly: dict[str, Any]) -> str:
+    return encode({"type": "layout", **ly})
+
+
+def state(vs: dict[str, Any]) -> str:
+    return encode({"type": "state", **vs})
