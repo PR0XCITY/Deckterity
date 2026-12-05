@@ -9,6 +9,9 @@
     <string name="pair_mismatch">The PC did not prove its identity. Pairing stopped.</string>
     <string name="sas_hint">Check that the PC shows the same code, then approve it there.</string>
     <string name="scan_qr">Scan QR code</string>
+    <string name="scan_ready">Ready when you are.</string>
+    <string name="settings_pc">Paired PC</string>
+    <string name="editor_hint">Add apps, scripts and buttons with deckterity editor on the PC. Changes show up here right away.</string>
     <string name="fingerprint">Fingerprint %1$s</string>
     <string name="rtt">Round trip %1$d ms</string>
     <string name="link_idle">Not connected</string>

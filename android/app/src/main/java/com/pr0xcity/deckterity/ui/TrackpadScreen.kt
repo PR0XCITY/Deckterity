@@ -1,6 +1,7 @@
 package com.pr0xcity.deckterity.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -8,17 +9,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pr0xcity.deckterity.R
@@ -54,17 +56,28 @@ fun TrackpadScreen(ss: SessionClient, onBack: () -> Unit) {
     val lk by ss.link.collectAsStateWithLifecycle()
     val ok = (lk as? Link.Online)?.remoteInput == true
 
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(text = stringResource(R.string.back)) }
-            Text(text = stringResource(R.string.trackpad), style = MaterialTheme.typography.titleMedium)
+    ImmersiveKeepScreenOn()
+    Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        SideRail {
+            RailButton("nav_back", stringResource(R.string.back), onBack)
+            Spacer(modifier = Modifier.weight(1f))
+            StatusDot(lk)
         }
-        if (ok) {
-            Pad(ss, Modifier.weight(1f))
-            TextSender(ss)
-        } else {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = stringResource(R.string.remote_input_off))
+        Column(
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp, end = 12.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (ok) {
+                Pad(ss, Modifier.weight(1f))
+                TextSender(ss)
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.remote_input_off),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -75,13 +88,18 @@ private fun Pad(ss: SessionClient, modifier: Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
             .pointerInput(ss) { trackpadGestures(ss) },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = stringResource(R.string.trackpad_hint), color = MaterialTheme.colorScheme.outline)
+        Text(
+            text = stringResource(R.string.trackpad_hint),
+            color = Muted,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -105,11 +123,12 @@ private fun TextSender(ss: SessionClient) {
             onValueChange = { nv -> if (nv.length <= MAX_TEXT) tx = nv },
             modifier = Modifier.weight(1f),
             singleLine = true,
-            label = { Text(text = stringResource(R.string.type_text)) },
+            shape = MaterialTheme.shapes.medium,
+            placeholder = { Text(text = stringResource(R.string.type_text)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { submit() }),
         )
-        Button(onClick = { submit() }) { Text(text = stringResource(R.string.send)) }
+        FilledTonalButton(onClick = { submit() }) { Text(text = stringResource(R.string.send)) }
     }
 }
 
