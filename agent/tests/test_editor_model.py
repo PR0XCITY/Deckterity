@@ -147,3 +147,34 @@ def test_move_page_reorders_and_stops_at_the_ends() -> None:
     with pytest.raises(DraftError, match="at that end"):
         dr.move_page("three", -1)
     assert parse_deck(dr.to_toml_text()).config.page[0].id == "three"
+
+
+def test_dropping_on_another_item_swaps_them() -> None:
+    dr = fresh()
+    a = dr.add_item("main", PLAY, plain("A"))
+    b = dr.add_item("main", PLAY, plain("B"), (2, 3))
+    dr.swap_items("main", a.id, b.id)
+    assert ((a.row, a.col), (b.row, b.col)) == ((2, 3), (0, 0))
+    dr.swap_items("main", a.id, a.id)
+    assert (a.row, a.col) == (2, 3)
+    assert dr.validate() == []
+
+
+def test_swap_moves_a_tall_slider_into_a_free_column() -> None:
+    dr = fresh()
+    s = dr.add_item("main", SLIDER, plain("Vol"))
+    b = dr.add_item("main", PLAY, plain("B"), (0, 2))
+    dr.swap_items("main", s.id, b.id)
+    assert ((s.row, s.col, s.h), (b.row, b.col)) == ((0, 2, 2), (0, 0))
+
+
+def test_swap_refuses_when_sizes_collide() -> None:
+    dr = fresh()
+    s = dr.add_item("main", SLIDER, plain("Vol"))
+    b = dr.add_item("main", PLAY, plain("B"), (2, 0))
+    with pytest.raises(DraftError, match="cannot swap"):
+        dr.swap_items("main", s.id, b.id)
+    c = dr.add_item("main", PLAY, plain("C"), (1, 1))
+    with pytest.raises(DraftError, match="cannot swap"):
+        dr.swap_items("main", s.id, dr.add_item("main", PLAY, plain("D"), (0, 1)).id)
+    assert (s.row, s.col, b.row, b.col, c.row, c.col) == (0, 0, 2, 0, 1, 1)

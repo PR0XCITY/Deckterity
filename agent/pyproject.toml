@@ -59,6 +59,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 "src/deckterity/state/windows.py" = ["E402"]
 "src/deckterity/radios.py" = ["E402"]
 "src/deckterity/editor/apps.py" = ["E402"]
+"src/deckterity/shortcuts.py" = ["E402"]
 "tests/**" = ["S101", "S104", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.mypy]
@@ -73,6 +74,7 @@ module = [
     "deckterity.state.windows",
     "deckterity.radios",
     "deckterity.editor.apps",
+    "deckterity.shortcuts",
 ]
 disallow_untyped_calls = false
 
@@ -90,6 +92,7 @@ omit = [
     "*/deckterity/state/windows.py",
     "*/deckterity/radios.py",
     "*/deckterity/editor/apps.py",
+    "*/deckterity/shortcuts.py",
     "*/deckterity/editor/window.py",
 ]
 

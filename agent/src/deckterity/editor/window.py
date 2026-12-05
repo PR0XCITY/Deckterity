@@ -302,7 +302,12 @@ class EditorApp:
         it = self.draft.item(self.page_id, dg)
         if (it.row, it.col) == cl:
             return
+        ot = self.item_at(cl)
         try:
+            if ot is not None and ot.id != dg:
+                self.draft.swap_items(self.page_id, dg, ot.id)
+                self.changed(f"Swapped {it.label} and {ot.label}.")
+                return
             self.draft.move_item(self.page_id, dg, cl)
         except DraftError as e:
             self.status(str(e))

@@ -76,18 +76,20 @@ class PageDraft:
     rows: int = 3
     items: list[ItemDraft] = field(default_factory=list)
 
-    def occupied(self, sk: str | None = None) -> set[tuple[int, int]]:
+    def occupied(self, *sk: str) -> set[tuple[int, int]]:
         out: set[tuple[int, int]] = set()
         for i in self.items:
-            if i.id != sk:
+            if i.id not in sk:
                 out |= i.cells()
         return out
 
-    def fits(self, r: int, c: int, w: int, h: int, sk: str | None = None) -> bool:
-        if r < 0 or c < 0 or r + h > self.rows or c + w > self.cols:
+    def inside(self, r: int, c: int, w: int, h: int) -> bool:
+        return r >= 0 and c >= 0 and r + h <= self.rows and c + w <= self.cols
+
+    def fits(self, r: int, c: int, w: int, h: int, *sk: str) -> bool:
+        if not self.inside(r, c, w, h):
             return False
-        cs = {(y, x) for y in range(r, r + h) for x in range(c, c + w)}
-        return not cs & self.occupied(sk)
+        return not rect(r, c, w, h) & self.occupied(*sk)
 
     def free_cell(self, w: int = 1, h: int = 1) -> tuple[int, int] | None:
         for r in range(self.rows):
@@ -236,6 +238,23 @@ class DeckDraft:
             raise DraftError("that spot is taken or outside the grid")
         it.row, it.col, it.w, it.h = at[0], at[1], w, h
 
+    def swap_items(self, pi: str, ia: str, ib: str) -> None:
+        p = self.page(pi)
+        a, b = self.item(pi, ia), self.item(pi, ib)
+        if a is b:
+            return
+        ra = rect(b.row, b.col, a.w, a.h)
+        rb = rect(a.row, a.col, b.w, b.h)
+        ok = (
+            p.inside(b.row, b.col, a.w, a.h)
+            and p.inside(a.row, a.col, b.w, b.h)
+            and not ra & rb
+            and not (ra | rb) & p.occupied(ia, ib)
+        )
+        if not ok:
+            raise DraftError(f"{a.label} and {b.label} cannot swap, their sizes do not fit")
+        a.row, a.col, b.row, b.col = b.row, b.col, a.row, a.col
+
     def remove_item(self, pi: str, ii: str) -> None:
         p = self.page(pi)
         p.items.remove(self.item(pi, ii))
@@ -255,6 +274,10 @@ class DeckDraft:
         except ConfigError as e:
             return e.errors
         return []
+
+
+def rect(r: int, c: int, w: int, h: int) -> set[tuple[int, int]]:
+    return {(y, x) for y in range(r, r + h) for x in range(c, c + w)}
 
 
 def page_from_config(p: PageConfig) -> PageDraft:

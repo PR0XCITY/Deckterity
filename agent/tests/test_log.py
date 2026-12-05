@@ -1,6 +1,9 @@
 import json
 import logging
+import sys
 from pathlib import Path
+
+import pytest
 
 from deckterity.log import configure_logging, get_logger
 
@@ -52,3 +55,16 @@ def test_stdlib_records_are_json(tmp_path: Path) -> None:
     configure_logging(tmp_path, "info", tty=False)
     logging.getLogger("websockets").warning("plain %s", "message")
     assert read_lines(tmp_path)[0]["event"] == "plain message"
+
+
+def test_windowless_mode_logs_to_file_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stderr", None)
+    configure_logging(tmp_path, "info")
+    get_logger("t").info("hello_file")
+    for h in logging.getLogger().handlers:
+        h.flush()
+    assert "hello_file" in (tmp_path / "logs" / "deckterity.log").read_text(encoding="utf-8")
+    assert all(
+        not isinstance(h, logging.StreamHandler) or hasattr(h, "baseFilename")
+        for h in logging.getLogger().handlers
+    )

@@ -218,3 +218,37 @@ def test_editor_refuses_invalid_deck(tmp_path: Path) -> None:
 def test_installed_apps_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli.sys, "platform", "linux")
     assert cli.installed_apps() == cli.InstalledApps({}, {})
+
+
+def test_no_command_opens_the_editor() -> None:
+    assert cli.build_parser().parse_args([]).command is None
+
+
+def test_shortcut_target(tmp_path: Path) -> None:
+    ex = tmp_path / "deckterity.exe"
+    assert cli.shortcut_target(True, ex) == (ex, "editor")
+    py = tmp_path / "python.exe"
+    assert cli.shortcut_target(False, py) == (py, "-m deckterity editor")
+    (tmp_path / "pythonw.exe").write_bytes(b"")
+    assert cli.shortcut_target(False, py) == (tmp_path / "pythonw.exe", "-m deckterity editor")
+
+
+def test_shortcut_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    ou = io.StringIO()
+    assert cli.cmd_shortcut(ou) == 1
+    assert "only available on Windows" in ou.getvalue()
+
+
+def test_module_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    import runpy  # noqa: PLC0415
+
+    monkeypatch.setattr(sys, "argv", ["deckterity", "--help"])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_module("deckterity", run_name="__main__")
+    assert e.value.code == 0
+
+
+def test_stdout_sink_when_windowless(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stdout", None)
+    assert isinstance(cli.utf8_stdout(), io.StringIO)

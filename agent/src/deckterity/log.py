@@ -45,17 +45,19 @@ def configure_logging(home: Path, level: str, tty: bool | None = None) -> None:
     )
     fh.setFormatter(build_formatter(structlog.processors.JSONRenderer()))
 
-    it = sys.stderr.isatty() if tty is None else tty
-    rn: Processor = structlog.dev.ConsoleRenderer() if it else structlog.processors.JSONRenderer()
-    sh = logging.StreamHandler(sys.stderr)
-    sh.setFormatter(build_formatter(rn))
-
     rt = logging.getLogger()
     for h in list(rt.handlers):
         rt.removeHandler(h)
         h.close()
     rt.addHandler(fh)
-    rt.addHandler(sh)
+    if sys.stderr is not None:
+        it = sys.stderr.isatty() if tty is None else tty
+        rn: Processor = (
+            structlog.dev.ConsoleRenderer() if it else structlog.processors.JSONRenderer()
+        )
+        sh = logging.StreamHandler(sys.stderr)
+        sh.setFormatter(build_formatter(rn))
+        rt.addHandler(sh)
     rt.setLevel(level.upper())
 
     structlog.configure(
