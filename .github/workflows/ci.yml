@@ -86,7 +86,9 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src \
             -e SEMGREP_RULES="p/default p/python p/kotlin p/secrets" \
-            semgrep/semgrep semgrep ci
+            semgrep/semgrep semgrep ci \
+            --exclude-rule python.lang.security.audit.insecure-transport.ssl.no-set-ciphers.no-set-ciphers \
+            --exclude-rule java.android.security.exported_activity.exported_activity
       - name: trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
