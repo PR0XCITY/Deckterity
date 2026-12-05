@@ -17,7 +17,7 @@ from deckterity.discovery import Advertiser
 from deckterity.log import configure_logging, get_logger
 from deckterity.pairing import Approver, PairingService, PairInvite, b64url
 from deckterity.pki import default_vault, load_or_create_pki, server_tls_context
-from deckterity.qr import render_ascii, render_png, show_window
+from deckterity.qr import close_window, render_ascii, render_png, show_window
 from deckterity.server import SessionServer
 from deckterity.settings import Settings, load_settings
 from deckterity.state.hub import StateHub, StateProvider, SystemProvider
@@ -79,6 +79,7 @@ async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> i
     st = DeviceStore(se.home / DB_FILE)
     sv = PairingService(pk, st, ap)
     ev = threading.Event()
+    th: threading.Thread | None = None
     try:
         pt = await sv.start(se.bind, se.pair_port, server_tls_context(pk, se.home / "pki"))
         iv = PairInvite(lan_host(se.bind), pt, se.port, pk.server_spki_sha256, sv.token, pc)
@@ -88,10 +89,10 @@ async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> i
         ou.write(f"\n{uri}\n")
         ou.flush()
         if wn:
-            show_window(render_png(uri), f"Deckterity pairing - {pc}", ev)
+            th = show_window(render_png(uri), f"Deckterity pairing - {pc}", ev)
         r = await sv.wait()
     finally:
-        ev.set()
+        await asyncio.to_thread(close_window, th, ev)
         await sv.close()
         st.close()
 
