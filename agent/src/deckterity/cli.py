@@ -56,8 +56,12 @@ def set_if_pending(fu: "asyncio.Future[str]", v: str) -> None:
         fu.set_result(v)
 
 
+def read_stdin_line() -> str:
+    return sys.stdin.readline() if sys.stdin is not None else ""
+
+
 class TerminalPrompt:
-    def __init__(self, ou: TextIO, rd: Callable[[], str] = sys.stdin.readline) -> None:
+    def __init__(self, ou: TextIO, rd: Callable[[], str] = read_stdin_line) -> None:
         self._out = ou
         self._read = rd
 

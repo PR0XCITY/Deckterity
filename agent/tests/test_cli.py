@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import io
+import os
 import socket
 import sys
 from pathlib import Path
@@ -252,3 +253,20 @@ def test_module_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_stdout_sink_when_windowless(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdout", None)
     assert isinstance(cli.utf8_stdout(), io.StringIO)
+
+
+def test_runs_without_any_console(tmp_path: Path) -> None:
+    import subprocess  # noqa: PLC0415
+
+    cd = (
+        "import sys\n"
+        "sys.stdin = sys.stdout = sys.stderr = None\n"
+        "from deckterity.cli import main, read_stdin_line\n"
+        "assert read_stdin_line() == ''\n"
+        "raise SystemExit(main(['devices']))\n"
+    )
+    ev = {**os.environ, "DECKTERITY_HOME": str(tmp_path)}
+    ar = [sys.executable, "-c", cd]
+    r = subprocess.run(ar, env=ev, capture_output=True, timeout=60, check=False)  # noqa: S603
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "logs").is_dir()
