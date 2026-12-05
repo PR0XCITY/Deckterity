@@ -1,0 +1,34 @@
+[[page]]
+id = "main"
+title = "Main"
+cols = 4
+rows = 3
+
+[[page.item]]
+id = "pp"
+kind = "button"
+label = "Play/Pause"
+icon = "play_pause"
+action = "media.play_pause"
+row = 0
+col = 0
+
+[[page.item]]
+id = "mic"
+kind = "button"
+label = "Mic"
+icon = "mic"
+action = "mic.toggle"
+state = "audio.mic_muted"
+row = 0
+col = 1
+
+[[page.item]]
+id = "vol"
+kind = "slider"
+label = "Volume"
+action = "volume.set"
+state = "audio.master"
+row = 0
+col = 3
+h = 3
