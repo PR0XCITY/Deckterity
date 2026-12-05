@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Deckterity</string>
+    <string name="pair_title">Pair with your PC</string>
+    <string name="pair_intro">Run deckterity pair on your PC, then scan the code it shows.</string>
+    <string name="pair_done">Paired.</string>
+    <string name="pair_invalid_code">That is not a Deckterity pairing code.</string>
+    <string name="pair_unreachable">Could not reach the PC. Check that both are on the same network.</string>
+    <string name="pair_denied">Pairing was declined on the PC.</string>
+    <string name="pair_mismatch">The PC did not prove its identity. Pairing stopped.</string>
+    <string name="sas_hint">Check that the PC shows the same code, then approve it there.</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="fingerprint">Fingerprint %1$s</string>
+    <string name="rtt">Round trip %1$d ms</string>
+    <string name="link_idle">Not connected</string>
+    <string name="link_connecting">Connecting…</string>
+    <string name="link_online">Connected</string>
+    <string name="link_refused">The PC refused this phone. Pair again.</string>
+    <string name="repair">Pair again</string>
+    <string name="forget">Forget pairing</string>
+    <string name="forget_title">Forget this PC?</string>
+    <string name="forget_body">The phone key is deleted and you will need to pair again.</string>
+    <string name="cancel">Cancel</string>
 </resources>
