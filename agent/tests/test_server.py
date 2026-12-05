@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
@@ -345,6 +346,44 @@ async def test_press_burst_is_rate_limited(
     assert lm
     assert all(r["code"] == "rate_limited" and "seq" in r for r in lm)
     await ws.close()
+
+
+async def test_rate_limited_is_audited_once_per_episode(
+    start_server: Starter, shared_pki: Pki, store: DeviceStore, tmp_path: Path
+) -> None:
+    dv = enroll(shared_pki, store)
+    _, pt = await start_server()
+    ws, _ = await start_session(pt, shared_pki, dv.context(tmp_path))
+    with capture_logs() as cl:
+        for i in range(60):
+            await ws.send(json.dumps({"type": "press", "id": "pp", "seq": i}))
+        for _ in range(60):
+            await ws.recv()
+    rl = [e for e in cl if e["event"] == "rate_limited"]
+    assert len(rl) == 1
+    assert rl[0]["device_id"] == dv.device_id
+    assert rl[0]["closed"] is False
+    await ws.close()
+
+
+async def test_revoked_session_runs_nothing_while_closing(
+    start_server: Starter,
+    shared_pki: Pki,
+    store: DeviceStore,
+    backend: FakeBackend,
+    tmp_path: Path,
+) -> None:
+    dv = enroll(shared_pki, store)
+    sv, pt = await start_server()
+    ws, _ = await start_session(pt, shared_pki, dv.context(tmp_path))
+    store.revoke(dv.device_id)
+    sv.refresh()
+    with pytest.raises(ConnectionClosed):
+        for i in range(5):
+            await ws.send(json.dumps({"type": "press", "id": "pp", "seq": i}))
+        await ws.recv()
+    assert await closed_code(ws) == 1008
+    assert backend.calls == []
 
 
 async def test_sustained_flood_closes_session(

@@ -78,6 +78,7 @@ class Session:
     remote_input: bool
     limiter: SessionLimiter
     ready: bool = False
+    throttled: bool = False
     opened: float = field(default_factory=time.monotonic)
 
 
@@ -211,8 +212,11 @@ class SessionServer:
             self._spawn(old.ws.close(CLOSE_REPLACED, "replaced"))
         return ss
 
+    def _live(self, ss: Session) -> bool:
+        return self._sessions.get(ss.device_id) is ss
+
     def _unregister(self, ss: Session) -> None:
-        if self._sessions.get(ss.device_id) is ss:
+        if self._live(ss):
             del self._sessions[ss.device_id]
 
     async def _hello(self, ss: Session) -> bool:
@@ -249,6 +253,8 @@ class SessionServer:
 
     async def _loop(self, ss: Session) -> None:
         async for rw in ss.ws:
+            if not self._live(ss):
+                return
             t0 = time.perf_counter()
             ms = self._parse(rw)
             bk = "control" if ms is None else BUCKETS[type(ms)]
@@ -260,8 +266,12 @@ class SessionServer:
                 await ss.ws.close(CLOSE_POLICY, "rate limited")
                 return
             if vd is Verdict.LIMITED:
+                if not ss.throttled:
+                    log.warning("rate_limited", device_id=ss.device_id, bucket=bk, closed=False)
+                ss.throttled = True
                 await self._send(ss, error("rate_limited", sq))
                 continue
+            ss.throttled = False
 
             if ms is None or isinstance(ms, Hello):
                 await self._send(ss, error("bad_message"))
