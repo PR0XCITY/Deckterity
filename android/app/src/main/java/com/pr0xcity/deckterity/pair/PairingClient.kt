@@ -5,6 +5,7 @@ import com.pr0xcity.deckterity.crypto.ClientKeyStore
 import com.pr0xcity.deckterity.crypto.PairProof
 import com.pr0xcity.deckterity.crypto.Pins
 import com.pr0xcity.deckterity.crypto.Sas
+import com.pr0xcity.deckterity.net.PinnedTrustManager
 import com.pr0xcity.deckterity.net.TlsClients
 import com.pr0xcity.deckterity.protocol.Codec
 import com.pr0xcity.deckterity.protocol.PairDenied
@@ -39,9 +40,10 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
         current.value = PairState.Connecting
 
         val ul = HttpUrl.Builder().scheme("https").host(iv.host).port(iv.pairPort).addPathSegment("pair").build()
-        val ls = PairListener(iv)
+        val tm = PinnedTrustManager(iv.fp)
+        val ls = PairListener(iv, tm)
         listener = ls
-        TlsClients.pairing(iv.fp).newWebSocket(Request.Builder().url(ul).build(), ls)
+        TlsClients.pairing(tm).newWebSocket(Request.Builder().url(ul).build(), ls)
     }
 
     @Synchronized
@@ -55,7 +57,7 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
         current.value = PairState.Failed(f)
     }
 
-    private inner class PairListener(private val iv: PairInvite) : WebSocketListener() {
+    private inner class PairListener(private val iv: PairInvite, private val tm: PinnedTrustManager) : WebSocketListener() {
         private var socket: WebSocket? = null
         private var clientSpki: ByteArray? = null
         private var expected: String? = null
@@ -73,7 +75,7 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
             socket = ws
             if (finished) return ws.cancel()
 
-            val sv = rs.handshake?.peerCertificates?.firstOrNull()?.publicKey?.encoded
+            val sv = tm.verifiedSpki
             if (sv == null || !Pins.same(Pins.sha256(sv), iv.fp)) return fail(PairFailure.MISMATCH)
 
             try {

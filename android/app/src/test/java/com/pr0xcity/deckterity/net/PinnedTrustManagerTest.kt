@@ -14,8 +14,10 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,8 +32,10 @@ class PinnedTrustManagerTest {
 
     @Test
     fun acceptsPinnedCurrentLeaf() {
+        assertNull(tm.verifiedSpki)
         tm.checkServerTrusted(arrayOf(cert(server, -day, day)), "ECDHE_ECDSA")
         assertTrue(tm.matches(cert(server, -day, day)))
+        assertArrayEquals(server.public.encoded, tm.verifiedSpki)
     }
 
     @Test
@@ -39,6 +43,7 @@ class PinnedTrustManagerTest {
         val ch = arrayOf(cert(other, -day, day))
         assertThrows(CertificateException::class.java, ThrowingCheck(tm, ch)::run)
         assertFalse(tm.matches(ch[0]))
+        assertNull(tm.verifiedSpki)
     }
 
     @Test

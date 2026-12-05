@@ -10,6 +10,10 @@ import javax.net.ssl.X509TrustManager
 class PinnedTrustManager(pn: ByteArray, private val now: () -> Date = ::Date) : X509TrustManager {
     private val pin = pn.copyOf()
 
+    @Volatile
+    var verifiedSpki: ByteArray? = null
+        private set
+
     init {
         if (pin.size != Pins.SIZE) throw IllegalArgumentException("pin must be a SHA-256 digest")
     }
@@ -20,6 +24,7 @@ class PinnedTrustManager(pn: ByteArray, private val now: () -> Date = ::Date) : 
         val lf = ch?.firstOrNull() ?: throw CertificateException("empty server chain")
         if (!matches(lf)) throw CertificateException("server key does not match the pin")
         lf.checkValidity(now())
+        verifiedSpki = lf.publicKey.encoded
     }
 
     override fun checkClientTrusted(ch: Array<out X509Certificate>?, at: String?) {

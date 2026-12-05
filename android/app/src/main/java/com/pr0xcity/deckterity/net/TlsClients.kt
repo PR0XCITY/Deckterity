@@ -12,7 +12,7 @@ object TlsClients {
     private const val CONNECT_TIMEOUT_S = 5L
     private const val PING_INTERVAL_S = 10L
 
-    fun pairing(pn: ByteArray): OkHttpClient = build(PinnedTrustManager(pn), arrayOf())
+    fun pairing(tm: PinnedTrustManager): OkHttpClient = build(tm, arrayOf())
 
     fun session(pn: ByteArray, km: X509KeyManager): OkHttpClient = build(PinnedTrustManager(pn), arrayOf(km))
 
