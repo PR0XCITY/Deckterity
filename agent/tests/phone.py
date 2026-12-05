@@ -33,8 +33,10 @@ def b64url_bytes(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-async def open_pinned(pt: int, fp: bytes, ph: str = "/pair") -> ClientConnection:
-    ws = await connect(f"wss://127.0.0.1:{pt}{ph}", ssl=client_context(), open_timeout=5)
+async def open_pinned(
+    pt: int, fp: bytes, ph: str = "/pair", cx: ssl.SSLContext | None = None
+) -> ClientConnection:
+    ws = await connect(f"wss://127.0.0.1:{pt}{ph}", ssl=cx or client_context(), open_timeout=5)
     der = ws.transport.get_extra_info("ssl_object").getpeercert(binary_form=True)
     sp = (
         x509.load_der_x509_certificate(der)

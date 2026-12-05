@@ -132,3 +132,32 @@ def test_lan_host() -> None:
 def test_formatting() -> None:
     assert cli.fmt_ts(None) == "-"
     assert cli.fmt_ts(0) == "1970-01-01 00:00"
+
+
+async def test_run_serves_mtls_sessions(tmp_path: Path) -> None:
+    from deckterity.pki import default_vault, load_or_create_pki  # noqa: PLC0415
+    from tests.device import enroll, request, start_session  # noqa: PLC0415
+
+    pt = free_port()
+    se = load_settings({**env_for(tmp_path), "DECKTERITY_PORT": str(pt)})
+    ou = io.StringIO()
+    tk = asyncio.create_task(cli.run_server(se, ou))
+    for _ in range(200):
+        if "listening" in ou.getvalue():
+            break
+        await asyncio.sleep(0.02)
+    assert f"Deckterity listening on 127.0.0.1:{pt}" in ou.getvalue()
+
+    pk = load_or_create_pki(tmp_path, cli.pc_name(), default_vault())
+    st = DeviceStore(tmp_path / "deckterity.db")
+    dv = enroll(pk, st)
+    ws, wl = await start_session(pt, pk, dv.context(tmp_path))
+    assert wl["device_id"] == dv.device_id
+    r = await request(ws, {"type": "press", "id": "pp", "seq": 1})
+    assert (r["type"], r["seq"]) == ("ack", 1)
+    await ws.close()
+    st.close()
+
+    tk.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await tk
