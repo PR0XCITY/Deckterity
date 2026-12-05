@@ -13,8 +13,8 @@ Turn an old Android phone (no root) into a secure, Stream Deck style control pan
 
 ```mermaid
 flowchart LR
-    P[Android phone<br/>Compose app, Keystore key] -- "mTLS WebSocket<br/>item ids and values only" --> A[deckterity run<br/>Windows agent]
-    P -. "QR + SAS pairing<br/>pinned TLS, 120 s" .-> Q[deckterity pair]
+    P[Android phone<br/>Compose app, Keystore key] -- "mTLS WebSocket<br/>item ids and values only" --> A[Windows agent<br/>tray icon]
+    P -. "QR + SAS pairing<br/>pinned TLS, 120 s" .-> Q[Pair a phone<br/>from the tray]
     E[deckterity editor] -- writes --> D[(deck.toml)]
     D -- hot reload --> A
     A --> W[Windows: media keys, volume, mic,<br/>apps, scripts, Wi-Fi, Bluetooth, OBS]
@@ -27,14 +27,20 @@ The phone never sends commands. It sends the id of the button you pressed, and t
 Download `deckterity.exe` and `deckterity.apk` from the [latest release](https://github.com/PR0XCITY/Deckterity/releases/latest), install the APK on the phone, then on the PC:
 
 ```powershell
-.\deckterity.exe pair        # scan the QR with the phone, compare the code, press y
-.\deckterity.exe run         # keep this running; the phone connects automatically
-.\deckterity.exe shortcut    # adds "Deckterity Editor" to the Start Menu and Desktop
+.\deckterity.exe             # starts the agent in the background, in the taskbar tray
+.\deckterity.exe shortcut    # adds "Deckterity" and "Deckterity Editor" to the Start Menu and Desktop
 ```
 
-Open **Deckterity Editor** (or run `deckterity.exe` with no arguments) to add buttons, apps and scripts. Saved changes show up on the phone right away.
+The agent keeps running after you close the terminal. Right-click the tray icon to:
 
-From source: `cd agent; uv sync; uv run deckterity pair`, then build the app with `cd android; ./gradlew assembleDebug`.
+- **Pair a phone**: shows the QR code. Scan it with the app, check that both screens show the same code, then press Approve.
+- **Open editor**: add buttons, apps and scripts. Saved changes show up on the phone right away.
+- **Start with Windows**: start the agent automatically when you sign in.
+- **Quit**: stop the agent.
+
+Only one agent runs at a time. The terminal commands (`pair`, `run`, `editor`, `devices`, `revoke`) still work for headless use.
+
+From source: `cd agent; uv sync; uv run deckterity`, then build the app with `cd android; ./gradlew assembleDebug`.
 
 ## deck.toml guide
 

@@ -10,8 +10,8 @@ flowchart LR
         DS[(DataStore<br/>pin, cert, host)]
     end
     subgraph PC[Windows PC]
-        AG[deckterity run<br/>session server]
-        PR[deckterity pair<br/>pairing server]
+        AG[Agent session server<br/>tray, or deckterity run]
+        PR[Pairing server<br/>tray, or deckterity pair]
         ED[deckterity editor]
         DK[(deck.toml)]
         DB[(deckterity.db)]
