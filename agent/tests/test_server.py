@@ -11,7 +11,7 @@ from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
 from deckterity.actions.fake import BackendCall, FakeBackend
-from deckterity.config import builtin_deck
+from deckterity.config import Deck, example_path, load_deck
 from deckterity.pairing import PairingService
 from deckterity.pki import Pki, PlainVault, load_or_create_pki, server_tls_context
 from deckterity.ratelimit import RateConfig
@@ -28,17 +28,22 @@ Starter = Callable[..., Awaitable[tuple[SessionServer, int]]]
 
 @pytest.fixture
 def backend() -> FakeBackend:
-    return FakeBackend(frozenset({"mic.toggle"}))
+    return FakeBackend(frozenset({"toggle_mic_mute"}))
+
+
+@pytest.fixture(scope="session")
+def deck() -> Deck:
+    return load_deck(example_path())
 
 
 @pytest.fixture
 async def start_server(
-    shared_pki: Pki, store: DeviceStore, backend: FakeBackend, tmp_path: Path
+    shared_pki: Pki, store: DeviceStore, backend: FakeBackend, deck: Deck, tmp_path: Path
 ) -> AsyncIterator[Starter]:
     ss: list[SessionServer] = []
 
     async def start(cf: ServerConfig | None = None) -> tuple[SessionServer, int]:
-        sv = SessionServer(store, builtin_deck(), backend, cf)
+        sv = SessionServer(store, deck, backend, cf=cf)
         pt = await sv.start("127.0.0.1", 0, server_tls_context(shared_pki, tmp_path, mtls=True))
         ss.append(sv)
         return sv, pt
@@ -88,11 +93,11 @@ async def test_pair_then_connect_then_press(
     assert r["type"] == "ack"
     assert r["seq"] == 7
     assert r["ms"] >= 0
-    assert backend.calls == [BackendCall("action", "media.play_pause", {}, None)]
+    assert backend.calls == [BackendCall("send_keys", ((0xB3,),))]
 
     r = await request(ws, {"type": "slider", "id": "vol", "value": 40, "seq": 8})
     assert (r["type"], r["seq"]) == ("ack", 8)
-    assert backend.calls[-1] == BackendCall("action", "volume.set", {}, 40)
+    assert backend.calls[-1] == BackendCall("set_master_volume", (40,))
 
     d = store.get(wl["device_id"])
     assert d is not None
@@ -211,10 +216,10 @@ async def test_remote_input_denied_by_default_then_granted(
         await ws.send(json.dumps(ms))
     assert await request(ws, {"type": "ping", "t": 1}) == {"type": "pong", "t": 1}
     assert backend.calls == [
-        BackendCall("pointer", value=(5, -5)),
-        BackendCall("click", value="right"),
-        BackendCall("scroll", value=-3),
-        BackendCall("text", value="very secret words"),
+        BackendCall("pointer", (5, -5)),
+        BackendCall("click", ("right",)),
+        BackendCall("scroll", (-3,)),
+        BackendCall("text", ("very secret words",)),
     ]
     out = capsys.readouterr().out
     assert "very secret words" not in out

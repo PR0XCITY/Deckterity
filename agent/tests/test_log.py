@@ -1,22 +1,8 @@
 import json
 import logging
-from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
-import structlog
-
 from deckterity.log import configure_logging, get_logger
-
-
-@pytest.fixture(autouse=True)
-def reset_logging() -> Iterator[None]:
-    yield
-    rt = logging.getLogger()
-    for h in list(rt.handlers):
-        rt.removeHandler(h)
-        h.close()
-    structlog.reset_defaults()
 
 
 def read_lines(home: Path) -> list[dict[str, object]]:

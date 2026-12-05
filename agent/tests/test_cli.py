@@ -2,6 +2,7 @@ import asyncio
 import base64
 import io
 import socket
+import sys
 from pathlib import Path
 
 import pytest
@@ -141,7 +142,10 @@ async def test_run_serves_mtls_sessions(tmp_path: Path) -> None:
     pt = free_port()
     se = load_settings({**env_for(tmp_path), "DECKTERITY_PORT": str(pt)})
     ou = io.StringIO()
-    tk = asyncio.create_task(cli.run_server(se, ou))
+    from deckterity.actions.fake import FakeBackend  # noqa: PLC0415
+
+    rt = cli.Runtime(FakeBackend(), [], advertise=False)
+    tk = asyncio.create_task(cli.run_server(se, ou, rt))
     for _ in range(200):
         if "listening" in ou.getvalue():
             break
@@ -161,3 +165,44 @@ async def test_run_serves_mtls_sessions(tmp_path: Path) -> None:
     tk.cancel()
     with pytest.raises(asyncio.CancelledError):
         await tk
+
+
+def test_check_config_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from deckterity.config import example_path  # noqa: PLC0415
+
+    ev = env_for(tmp_path)
+    assert main(["check-config", str(example_path())], ev) == 0
+    assert "is valid: 1 pages, 3 items" in capsys.readouterr().out
+
+    bad = tmp_path / "bad.toml"
+    bad.write_text(example_path().read_text(encoding="utf-8").replace("mic.toggle", "volume.set"))
+    assert main(["check-config", str(bad)], ev) == 1
+    out = capsys.readouterr().out
+    assert "is invalid" in out
+    assert "is a slider action, not a button" in out
+
+    assert main(["check-config"], ev) == 1
+    assert "cannot read deck.toml" in capsys.readouterr().out
+
+
+async def test_run_refuses_invalid_deck(tmp_path: Path) -> None:
+    from deckterity.actions.fake import FakeBackend  # noqa: PLC0415
+
+    (tmp_path / "deck.toml").write_text("[[page]]\n", encoding="utf-8")
+    ou = io.StringIO()
+    rt = cli.Runtime(FakeBackend(), [], advertise=False)
+    assert await cli.run_server(load_settings(env_for(tmp_path)), ou, rt) == 2
+    assert "is invalid" in ou.getvalue()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows runtime")
+def test_platform_runtime_on_windows(tmp_path: Path) -> None:
+    rt = cli.platform_runtime(load_settings(env_for(tmp_path)))
+    assert type(rt.backend).__name__ == "WindowsBackend"
+    assert [p.name for p in rt.providers] == ["audio", "media", "system", "obs"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="non-Windows guard")
+def test_platform_runtime_requires_windows(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.platform_runtime(load_settings(env_for(tmp_path)))

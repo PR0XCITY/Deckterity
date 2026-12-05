@@ -1,12 +1,24 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
+import structlog
 
 from deckterity.pairing import PairConfig, PairingService
 from deckterity.pki import Pki, PlainVault, load_or_create_pki, server_tls_context
 from deckterity.store import DeviceStore
+
+
+@pytest.fixture(autouse=True)
+def reset_logging() -> Iterator[None]:
+    yield
+    rt = logging.getLogger()
+    for h in list(rt.handlers):
+        rt.removeHandler(h)
+        h.close()
+    structlog.reset_defaults()
 
 
 class FakeClock:
