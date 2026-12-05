@@ -221,8 +221,24 @@ def test_installed_apps_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.installed_apps() == cli.InstalledApps({}, {})
 
 
-def test_no_command_opens_the_editor() -> None:
+def test_no_command_opens_the_tray() -> None:
     assert cli.build_parser().parse_args([]).command is None
+    assert cli.build_parser().parse_args(["tray"]).command == "tray"
+
+
+def test_tray_off_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    ou = io.StringIO()
+    assert cli.cmd_tray(cli.load_settings(env_for(tmp_path)), ou) == 1
+    assert "deckterity run" in ou.getvalue()
+
+
+def test_launch_args_use_the_running_python(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.sys, "executable", "C:/nowhere/python.exe")
+    py = str(Path("C:/nowhere/python.exe"))
+    assert cli.launch_args("tray") == [py, "-m", "deckterity", "tray"]
+    monkeypatch.setattr(cli.sys, "frozen", True, raising=False)
+    assert cli.launch_args("editor") == [py, "editor"]
 
 
 def test_shortcut_target(tmp_path: Path) -> None:
@@ -232,6 +248,7 @@ def test_shortcut_target(tmp_path: Path) -> None:
     assert cli.shortcut_target(False, py) == (py, "-m deckterity editor")
     (tmp_path / "pythonw.exe").write_bytes(b"")
     assert cli.shortcut_target(False, py) == (tmp_path / "pythonw.exe", "-m deckterity editor")
+    assert cli.shortcut_target(True, ex, "tray") == (ex, "tray")
 
 
 def test_shortcut_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:

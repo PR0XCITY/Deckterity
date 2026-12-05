@@ -39,6 +39,7 @@ jobs:
             --name deckterity \
             --add-data "config.example.toml;deckterity" \
             --collect-submodules deckterity \
+            --hidden-import pystray._win32 \
             --distpath "$RUNNER_TEMP/out" \
             src/deckterity/__main__.py
 

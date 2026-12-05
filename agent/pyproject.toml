@@ -22,6 +22,8 @@ dependencies = [
     "winrt-Windows.Devices.Radios>=3.2; sys_platform == 'win32'",
     "qrcode[png]>=8",
     "tomli-w>=1.2",
+    "pystray>=0.19.5 ; sys_platform == 'win32'",
+    "pillow>=11 ; sys_platform == 'win32'",
 ]
 
 [project.scripts]
@@ -61,6 +63,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 "src/deckterity/editor/apps.py" = ["E402"]
 "src/deckterity/shortcuts.py" = ["E402"]
 "src/deckterity/power.py" = ["E402"]
+"src/deckterity/tray.py" = ["E402"]
 "tests/**" = ["S101", "S104", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.mypy]
@@ -77,6 +80,7 @@ module = [
     "deckterity.editor.apps",
     "deckterity.shortcuts",
     "deckterity.power",
+    "deckterity.tray",
 ]
 disallow_untyped_calls = false
 
@@ -97,6 +101,8 @@ omit = [
     "*/deckterity/shortcuts.py",
     "*/deckterity/power.py",
     "*/deckterity/editor/window.py",
+    "*/deckterity/tray.py",
+    "*/deckterity/pair_view.py",
 ]
 
 [tool.coverage.report]

@@ -79,28 +79,47 @@ class TerminalPrompt:
         return (await fu).strip().lower() == "y"
 
 
-async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> int:
+@dataclass(frozen=True)
+class OpenPairing:
+    service: PairingService
+    store: DeviceStore
+    uri: str
+    pc: str
+
+    async def close(self) -> None:
+        await self.service.close()
+        self.store.close()
+
+
+async def open_pairing(se: Settings, ap: Approver) -> OpenPairing:
     pc = pc_name()
     pk = load_or_create_pki(se.home, pc, default_vault())
     st = DeviceStore(se.home / DB_FILE)
     sv = PairingService(pk, st, ap)
+    try:
+        pt = await sv.start(se.bind, se.pair_port, server_tls_context(pk, se.home / "pki"))
+    except BaseException:
+        st.close()
+        raise
+    iv = PairInvite(lan_host(se.bind), pt, se.port, pk.server_spki_sha256, sv.token, pc)
+    return OpenPairing(sv, st, iv.uri(), pc)
+
+
+async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> int:
+    op = await open_pairing(se, ap)
     ev = threading.Event()
     th: threading.Thread | None = None
     try:
-        pt = await sv.start(se.bind, se.pair_port, server_tls_context(pk, se.home / "pki"))
-        iv = PairInvite(lan_host(se.bind), pt, se.port, pk.server_spki_sha256, sv.token, pc)
-        uri = iv.uri()
         ou.write("Scan this code with the Deckterity app:\n")
-        render_ascii(uri, ou)
-        ou.write(f"\n{uri}\n")
+        render_ascii(op.uri, ou)
+        ou.write(f"\n{op.uri}\n")
         ou.flush()
         if wn:
-            th = show_window(render_png(uri), f"Deckterity pairing - {pc}", ev)
-        r = await sv.wait()
+            th = show_window(render_png(op.uri), f"Deckterity pairing - {op.pc}", ev)
+        r = await op.service.wait()
     finally:
         await asyncio.to_thread(close_window, th, ev)
-        await sv.close()
-        st.close()
+        await op.close()
 
     if r is None:
         ou.write("Pairing did not complete.\n")
@@ -138,7 +157,9 @@ def write_errors(es: list[str], ou: TextIO) -> None:
         ou.write(f"  - {e}\n")
 
 
-async def run_server(se: Settings, ou: TextIO, rt: Runtime | None = None) -> int:
+async def run_server(
+    se: Settings, ou: TextIO, rt: Runtime | None = None, sp: asyncio.Event | None = None
+) -> int:
     dp = ensure_deck_file(se.home)
     try:
         dk = load_deck(dp)
@@ -161,7 +182,7 @@ async def run_server(se: Settings, ou: TextIO, rt: Runtime | None = None) -> int
             ad = await advertise(pc, lan_host(se.bind), pt, b64url(pk.server_spki_sha256))
         ou.write(f"Deckterity listening on {se.bind}:{pt}\n")
         ou.flush()
-        await sv.wait_closed()
+        await (sp.wait() if sp is not None else sv.wait_closed())
     finally:
         wt.stop()
         if ad is not None:
@@ -240,8 +261,9 @@ def build_parser() -> argparse.ArgumentParser:
     pr = sp.add_parser("pair", help="pair a new phone")
     pr.add_argument("--no-window", action="store_true", help="only show the QR in the terminal")
     sp.add_parser("run", help="run the agent server")
-    sp.add_parser("editor", help="open the deck editor window (the default)")
-    sp.add_parser("shortcut", help="add Deckterity Editor to the Start Menu and Desktop")
+    sp.add_parser("tray", help="run the agent in the background with a tray icon (the default)")
+    sp.add_parser("editor", help="open the deck editor window")
+    sp.add_parser("shortcut", help="add Deckterity shortcuts to the Start Menu and Desktop")
     cc = sp.add_parser("check-config", help="validate a deck config file")
     cc.add_argument("path", nargs="?", type=Path, help="defaults to deck.toml in the agent home")
     sp.add_parser("devices", help="list paired devices")
@@ -284,23 +306,39 @@ def cmd_editor(se: Settings, ou: TextIO) -> int:
     return 0
 
 
-def shortcut_target(fz: bool, ex: Path) -> tuple[Path, str]:
+def shortcut_target(fz: bool, ex: Path, cm: str = "editor") -> tuple[Path, str]:
     if fz:
-        return ex, "editor"
+        return ex, cm
     pw = ex.with_name("pythonw.exe")
-    return (pw if pw.is_file() else ex), "-m deckterity editor"
+    return (pw if pw.is_file() else ex), f"-m deckterity {cm}"
+
+
+def launch_args(cm: str) -> list[str]:
+    tg, ar = shortcut_target(getattr(sys, "frozen", False), Path(sys.executable), cm)
+    return [str(tg), *ar.split()]
 
 
 def cmd_shortcut(ou: TextIO) -> int:
     if sys.platform != "win32":
         ou.write("Shortcuts are only available on Windows.\n")
         return 1
-    from deckterity.shortcuts import create_shortcuts  # noqa: PLC0415
+    from deckterity.shortcuts import Launch, create_shortcuts  # noqa: PLC0415
 
-    tg, ar = shortcut_target(getattr(sys, "frozen", False), Path(sys.executable))
-    for p in create_shortcuts(tg, ar, Path.home()):
+    fz, ex = getattr(sys, "frozen", False), Path(sys.executable)
+    ed = Launch(*shortcut_target(fz, ex), "Customize the Deckterity phone deck")
+    ty = Launch(*shortcut_target(fz, ex, "tray"), "Run Deckterity in the background")
+    for p in create_shortcuts(ed, ty, Path.home()):
         ou.write(f"Created {p}\n")
     return 0
+
+
+def cmd_tray(se: Settings, ou: TextIO) -> int:
+    if sys.platform != "win32":
+        ou.write("The tray icon is only available on Windows. Use 'deckterity run'.\n")
+        return 1
+    from deckterity.tray import run_tray  # noqa: PLC0415
+
+    return run_tray(se, ou)
 
 
 def run_agent(se: Settings, ou: TextIO) -> int:
@@ -322,6 +360,14 @@ def manage_devices(se: Settings, ar: argparse.Namespace, ou: TextIO) -> int:
         st.close()
 
 
+APP_COMMANDS: dict[str | None, Callable[[Settings, TextIO], int]] = {
+    None: cmd_tray,
+    "tray": cmd_tray,
+    "run": run_agent,
+    "editor": cmd_editor,
+}
+
+
 def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> int:
     ar = build_parser().parse_args(av)
     se = load_settings(ev)
@@ -332,10 +378,8 @@ def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> in
         return asyncio.run(run_pair(se, ou, TerminalPrompt(ou), wn=not ar.no_window))
     if ar.command == "check-config":
         return cmd_check_config(ar.path or se.home / DECK_FILE, ou)
-    if ar.command == "run":
-        return run_agent(se, ou)
-    if ar.command in (None, "editor"):
-        return cmd_editor(se, ou)
+    if ar.command in APP_COMMANDS:
+        return APP_COMMANDS[ar.command](se, ou)
     if ar.command == "shortcut":
         return cmd_shortcut(ou)
     return manage_devices(se, ar, ou)
