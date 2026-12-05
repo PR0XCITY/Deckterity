@@ -270,10 +270,13 @@ def load_or_create_pki(home: Path, pc: str, vt: KeyVault, now: datetime | None =
     return Pki(ca_key=ck, ca_cert=ca, server_key=k, server_cert=sv)
 
 
-def server_tls_context(pk: Pki, wd: Path) -> ssl.SSLContext:
+def server_tls_context(pk: Pki, wd: Path, mtls: bool = False) -> ssl.SSLContext:
     cx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     cx.minimum_version = ssl.TLSVersion.TLSv1_2
     cx.set_ciphers(TLS_CIPHERS)
+    if mtls:
+        cx.verify_mode = ssl.CERT_REQUIRED
+        cx.load_verify_locations(cadata=pk.ca_cert.public_bytes(serialization.Encoding.DER))
     pw = secrets.token_bytes(32)
     kp, cp = wd / f"tmp-{secrets.token_hex(8)}.key", wd / f"tmp-{secrets.token_hex(8)}.crt"
     try:

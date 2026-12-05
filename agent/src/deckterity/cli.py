@@ -8,10 +8,13 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import TextIO
 
+from deckterity.actions.fake import FakeBackend
+from deckterity.config import builtin_deck
 from deckterity.log import configure_logging, get_logger
 from deckterity.pairing import Approver, PairingService, PairInvite
 from deckterity.pki import default_vault, load_or_create_pki, server_tls_context
 from deckterity.qr import render_ascii, render_png, show_window
+from deckterity.server import SessionServer
 from deckterity.settings import Settings, load_settings
 from deckterity.store import Device, DeviceStore
 
@@ -93,6 +96,22 @@ async def run_pair(se: Settings, ou: TextIO, ap: Approver, wn: bool = True) -> i
     return 0
 
 
+async def run_server(se: Settings, ou: TextIO) -> int:
+    pk = load_or_create_pki(se.home, pc_name(), default_vault())
+    st = DeviceStore(se.home / DB_FILE)
+    sv = SessionServer(st, builtin_deck(), FakeBackend())
+    try:
+        pt = await sv.start(se.bind, se.port, server_tls_context(pk, se.home / "pki", mtls=True))
+        log.warning("simulated_backend", detail="actions are recorded, not executed")
+        ou.write(f"Deckterity listening on {se.bind}:{pt}\n")
+        ou.flush()
+        await sv.wait_closed()
+    finally:
+        await sv.close()
+        st.close()
+    return 0
+
+
 def fmt_ts(ts: int | None) -> str:
     if ts is None:
         return "-"
@@ -139,6 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = p.add_subparsers(dest="command", required=True)
     pr = sp.add_parser("pair", help="pair a new phone")
     pr.add_argument("--no-window", action="store_true", help="only show the QR in the terminal")
+    sp.add_parser("run", help="run the agent server")
     sp.add_parser("devices", help="list paired devices")
     rv = sp.add_parser("revoke", help="revoke a paired device")
     rv.add_argument("device_id")
@@ -163,6 +183,11 @@ def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> in
 
     if ar.command == "pair":
         return asyncio.run(run_pair(se, ou, TerminalPrompt(ou), wn=not ar.no_window))
+    if ar.command == "run":
+        try:
+            return asyncio.run(run_server(se, ou))
+        except KeyboardInterrupt:
+            return 0
 
     st = DeviceStore(se.home / DB_FILE)
     try:

@@ -101,3 +101,7 @@ class DeviceStore:
                 (int(on), di),
             )
         return c.rowcount == 1
+
+    def touch(self, di: str, ts: int) -> None:
+        with self._lock:
+            self._db.execute("UPDATE devices SET last_seen = ? WHERE id = ?", (ts, di))
