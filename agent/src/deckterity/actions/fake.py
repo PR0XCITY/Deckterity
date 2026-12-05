@@ -42,6 +42,9 @@ class FakeBackend:
     def launch(self, pt: str) -> None:
         self._record("launch", pt)
 
+    def launch_store_app(self, aid: str) -> None:
+        self._record("launch_store_app", aid)
+
     def open_url(self, u: str) -> None:
         self._record("open_url", u)
 

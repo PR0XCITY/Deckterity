@@ -1,8 +1,14 @@
 from dataclasses import dataclass
 from typing import Literal
 
-ArgKind = Literal["path", "combo", "url", "scene", "process", "script"]
+ArgKind = Literal["path", "app_id", "combo", "url", "scene", "process", "script"]
 ItemKind = Literal["button", "slider", "tile"]
+
+
+@dataclass(frozen=True)
+class InstalledApps:
+    exe: dict[str, str]
+    store: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -38,6 +44,15 @@ CHOICES: tuple[Choice, ...] = (
         arg="process",
     ),
     Choice("app.launch", "Open an app", "Apps", "button", "app", "app.launch", arg="path"),
+    Choice(
+        "app.open_store",
+        "Open a Store app",
+        "Apps",
+        "button",
+        "app",
+        "app.open_store",
+        arg="app_id",
+    ),
     Choice("script.run", "Run a script", "Apps", "button", "script", "script.run", arg="script"),
     Choice("url.open", "Open a website", "Apps", "button", "link", "url.open", arg="url"),
     Choice(
@@ -119,6 +134,7 @@ ICONS: tuple[str, ...] = (
 
 ARG_FIELDS: dict[ArgKind, str] = {
     "path": "path",
+    "app_id": "app_id",
     "combo": "combo",
     "url": "url",
     "scene": "name",

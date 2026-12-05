@@ -173,6 +173,15 @@ class DeckDraft:
             raise DraftError("a deck needs at least one page")
         self.pages.remove(self.page(pi))
 
+    def move_page(self, pi: str, dl: int) -> int:
+        p = self.page(pi)
+        ix = self.pages.index(p)
+        nx = ix + dl
+        if not 0 <= nx < len(self.pages):
+            raise DraftError("the page is already at that end")
+        self.pages.insert(nx, self.pages.pop(ix))
+        return nx
+
     def resize_page(self, pi: str, cs: int, rs: int) -> None:
         if not (1 <= cs <= MAX_GRID and 1 <= rs <= MAX_GRID):
             raise DraftError(f"pages are 1 to {MAX_GRID} cells each way")

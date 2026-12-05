@@ -7,7 +7,15 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Any
 
 from deckterity.config import load_deck
-from deckterity.editor.catalog import ARG_FIELDS, CHOICES, ICONS, Choice, choice_for
+from deckterity.editor.catalog import (
+    ARG_FIELDS,
+    CHOICES,
+    CHOICES_BY_KEY,
+    ICONS,
+    Choice,
+    InstalledApps,
+    choice_for,
+)
 from deckterity.editor.model import (
     DeckDraft,
     DraftError,
@@ -35,6 +43,7 @@ MIN_CANVAS = 10
 
 ARG_LABELS = {
     "path": "App",
+    "app_id": "Store app",
     "combo": "Shortcut (e.g. ctrl+shift+m)",
     "url": "Website (https://…)",
     "scene": "OBS scene name",
@@ -114,11 +123,12 @@ def apply_theme(rt: tk.Tk) -> None:
 
 
 class EditorApp:
-    def __init__(self, rt: tk.Tk, dp: Path, sd: Path, ap: list[tuple[str, str]]) -> None:
+    def __init__(self, rt: tk.Tk, dp: Path, sd: Path, ia: InstalledApps) -> None:
         self.root = rt
         self.deck_path = dp
         self.scripts = sd
-        self.apps = dict(ap)
+        self.apps = ia.exe
+        self.store = ia.store
         self.draft = DeckDraft.from_config(load_deck(dp).config)
         self.page_id = self.draft.pages[0].id
         self.selected: str | None = None
@@ -154,6 +164,8 @@ class EditorApp:
         self.page_box.bind("<<ComboboxSelected>>", self.on_page_selected)
         ttk.Button(tp, text="New page", command=self.on_add_page).pack(side="left", padx=3)
         ttk.Button(tp, text="Rename", command=self.on_rename_page).pack(side="left", padx=3)
+        ttk.Button(tp, text="Move earlier", command=self.on_page_earlier).pack(side="left", padx=3)
+        ttk.Button(tp, text="Move later", command=self.on_page_later).pack(side="left", padx=3)
         ttk.Button(tp, text="Grid size", command=self.on_resize_page).pack(side="left", padx=3)
         ttk.Button(
             tp, text="Delete page", style="Danger.TButton", command=self.on_remove_page
@@ -374,10 +386,10 @@ class EditorApp:
         if ch is None or ch.arg is None or it is None:
             return ""
         v = it.args.get(ARG_FIELDS[ch.arg], "")
-        if ch.arg == "path":
-            for nm, pt in self.apps.items():
-                if pt == v:
-                    return nm
+        nm = {"path": self.apps, "app_id": self.store}.get(ch.arg, {})
+        for k, pt in nm.items():
+            if pt == v:
+                return k
         return str(v)
 
     def selected_choice(self) -> Choice | None:
@@ -403,10 +415,15 @@ class EditorApp:
         af = self.arg_frame
         self.field(ARG_LABELS[ch.arg], af)
         if ch.arg == "path":
-            ttk.Combobox(af, textvariable=self.arg_var, values=sorted(self.apps)).pack(fill="x")
+            ns = sorted({*self.apps, *self.store}, key=str.lower)
+            ttk.Combobox(af, textvariable=self.arg_var, values=ns).pack(fill="x")
             ttk.Button(af, text="Browse for an .exe…", command=self.on_browse).pack(
                 fill="x", pady=(6, 0)
             )
+        elif ch.arg == "app_id":
+            ttk.Combobox(
+                af, textvariable=self.arg_var, values=sorted(self.store, key=str.lower)
+            ).pack(fill="x")
         elif ch.arg == "script":
             ttk.Combobox(
                 af, textvariable=self.arg_var, state="readonly", values=list_scripts(self.scripts)
@@ -426,7 +443,15 @@ class EditorApp:
         v = self.arg_var.get().strip()
         if ch.arg == "path":
             v = self.apps.get(v, v)
+        elif ch.arg == "app_id":
+            v = self.store.get(v, v)
         return {ARG_FIELDS[ch.arg]: v}
+
+    def effective_choice(self, ch: Choice) -> Choice:
+        v = self.arg_var.get().strip()
+        if ch.arg == "path" and v in self.store and v not in self.apps:
+            return CHOICES_BY_KEY["app.open_store"]
+        return ch
 
     def edit(self, ch: Choice) -> ItemEdit:
         return ItemEdit(self.label_var.get(), self.arg_values(ch), self.icon_var.get() or None)
@@ -441,9 +466,10 @@ class EditorApp:
         os.startfile(self.scripts)  # noqa: S606
 
     def on_add(self) -> None:
-        ch = self.selected_choice()
-        if ch is None:
+        sc = self.selected_choice()
+        if sc is None:
             return
+        ch = self.effective_choice(sc)
         try:
             it = self.draft.add_item(self.page_id, ch, self.edit(ch), self.target)
         except DraftError as e:
@@ -457,9 +483,10 @@ class EditorApp:
         self.changed(f"Added {it.label}. Save to send it to your phone.")
 
     def on_update(self) -> None:
-        ch = self.selected_choice()
-        if ch is None or self.selected is None:
+        sc = self.selected_choice()
+        if sc is None or self.selected is None:
             return
+        ch = self.effective_choice(sc)
         try:
             it = self.draft.update_item(self.page_id, self.selected, ch, self.edit(ch))
             sz = (self.w_var.get(), self.h_var.get())
@@ -515,6 +542,21 @@ class EditorApp:
             p.title = ti.strip()[:40]
             self.refresh_pages()
             self.changed("Renamed page.")
+
+    def on_page_earlier(self) -> None:
+        self.move_page(-1)
+
+    def on_page_later(self) -> None:
+        self.move_page(1)
+
+    def move_page(self, dl: int) -> None:
+        try:
+            nx = self.draft.move_page(self.page_id, dl)
+        except DraftError as e:
+            self.status(str(e))
+            return
+        self.refresh_pages()
+        self.changed(f"Moved {self.page().title} to position {nx + 1}.")
 
     def on_resize_page(self) -> None:
         p = self.page()
@@ -581,7 +623,7 @@ class EditorApp:
         self.status_var.set(ms)
 
 
-def run_editor(dp: Path, sd: Path, ap: list[tuple[str, str]]) -> None:
+def run_editor(dp: Path, sd: Path, ia: InstalledApps) -> None:
     rt = tk.Tk()
-    EditorApp(rt, dp, sd, ap)
+    EditorApp(rt, dp, sd, ia)
     rt.mainloop()

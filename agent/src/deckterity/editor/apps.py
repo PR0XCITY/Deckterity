@@ -9,6 +9,9 @@ from pathlib import Path
 import pythoncom
 from win32com.client import Dispatch
 
+from deckterity.editor.catalog import InstalledApps
+from deckterity.store_apps import is_app_id
+
 MAX_APPS = 400
 
 
@@ -35,10 +38,22 @@ def scan_shortcuts() -> list[tuple[str, str]]:
     return sorted(seen.items(), key=app_sort_key)
 
 
-def installed_apps() -> list[tuple[str, str]]:
+def scan_store_apps() -> list[tuple[str, str]]:
+    fd = Dispatch("Shell.Application").NameSpace("shell:AppsFolder")
+    out: dict[str, str] = {}
+    for it in fd.Items():
+        nm, pt = str(it.Name or "").strip(), str(it.Path or "")
+        if nm and is_app_id(pt) and nm not in out:
+            out[nm] = pt
+        if len(out) >= MAX_APPS:
+            break
+    return sorted(out.items(), key=app_sort_key)
+
+
+def installed_apps() -> InstalledApps:
     pythoncom.CoInitialize()
     try:
-        return scan_shortcuts()
+        return InstalledApps(dict(scan_shortcuts()), dict(scan_store_apps()))
     finally:
         gc.collect()
         pythoncom.CoUninitialize()

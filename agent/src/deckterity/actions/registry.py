@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deckterity.actions.backend import Backend
 from deckterity.scripts import SCRIPT_RE
+from deckterity.store_apps import APP_ID_RE
 
 ActionKind = Literal["button", "slider"]
 
@@ -88,6 +89,10 @@ class PathArgs(ActionArgs):
         if not p.is_file():
             raise ValueError("path must point to an existing file")
         return v
+
+
+class StoreAppArgs(ActionArgs):
+    app_id: str = Field(pattern=APP_ID_RE)
 
 
 class ComboArgs(ActionArgs):
@@ -171,6 +176,11 @@ def launch_app(be: Backend, ar: ActionArgs, v: int | None) -> None:
         be.launch(ar.path)
 
 
+def open_store_app(be: Backend, ar: ActionArgs, v: int | None) -> None:
+    if isinstance(ar, StoreAppArgs):
+        be.launch_store_app(ar.app_id)
+
+
 def send_hotkey(be: Backend, ar: ActionArgs, v: int | None) -> None:
     if isinstance(ar, ComboArgs):
         be.send_keys(parse_combo(ar.combo))
@@ -223,6 +233,7 @@ def build_registry() -> Mapping[str, ActionSpec]:
         ActionSpec("mic.toggle", "button", NoArgs, toggle_mic),
         ActionSpec("app.mute_toggle", "button", ProcessArgs, toggle_app),
         ActionSpec("app.launch", "button", PathArgs, launch_app),
+        ActionSpec("app.open_store", "button", StoreAppArgs, open_store_app),
         ActionSpec("keys.hotkey", "button", ComboArgs, send_hotkey),
         ActionSpec("url.open", "button", UrlArgs, open_url),
         ActionSpec("obs.scene", "button", SceneArgs, obs_scene),

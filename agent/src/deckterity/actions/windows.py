@@ -19,6 +19,7 @@ from deckterity.actions.backend import MouseButton, RadioKind
 from deckterity.actions.obs import ObsController
 from deckterity.radios import toggle_radio_async
 from deckterity.scripts import SCRIPT_SUFFIXES, script_command
+from deckterity.store_apps import store_app_command
 
 INPUT_MOUSE = 0
 INPUT_KEYBOARD = 1
@@ -151,6 +152,9 @@ class WindowsBackend:
         if not p.is_file():
             raise FileNotFoundError(p.name)
         subprocess.Popen([str(p)], cwd=p.parent, close_fds=True)  # noqa: S603
+
+    def launch_store_app(self, aid: str) -> None:
+        subprocess.Popen(store_app_command(aid), close_fds=True)  # noqa: S603
 
     def open_url(self, u: str) -> None:
         if not webbrowser.open(u, new=2):

@@ -132,3 +132,18 @@ def test_save_draft_is_atomic_and_refuses_invalid(tmp_path: Path) -> None:
     assert es
     assert pt.read_text(encoding="utf-8") == before
     assert [p.name for p in tmp_path.iterdir()] == ["deck.toml"]
+
+
+def test_move_page_reorders_and_stops_at_the_ends() -> None:
+    dr = fresh()
+    dr.add_page("Two")
+    dr.add_page("Three")
+    assert dr.move_page("three", -2) == 0
+    assert [p.id for p in dr.pages] == ["three", "main", "two"]
+    assert dr.move_page("main", 1) == 2
+    assert [p.id for p in dr.pages] == ["three", "two", "main"]
+    with pytest.raises(DraftError, match="at that end"):
+        dr.move_page("main", 1)
+    with pytest.raises(DraftError, match="at that end"):
+        dr.move_page("three", -1)
+    assert parse_deck(dr.to_toml_text()).config.page[0].id == "three"

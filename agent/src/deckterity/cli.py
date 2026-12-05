@@ -14,6 +14,7 @@ from deckterity.actions.backend import Backend
 from deckterity.actions.obs import ObsController
 from deckterity.config import DECK_FILE, ConfigError, DeckWatcher, ensure_deck_file, load_deck
 from deckterity.discovery import Advertiser
+from deckterity.editor.catalog import InstalledApps
 from deckterity.log import configure_logging, get_logger
 from deckterity.pairing import Approver, PairingService, PairInvite, b64url
 from deckterity.pki import default_vault, load_or_create_pki, server_tls_context
@@ -254,9 +255,9 @@ def utf8_stdout() -> TextIO:
     return sys.stdout
 
 
-def installed_apps() -> list[tuple[str, str]]:
+def installed_apps() -> InstalledApps:
     if sys.platform != "win32":
-        return []
+        return InstalledApps({}, {})
     from deckterity.editor.apps import installed_apps as start_menu_apps  # noqa: PLC0415
 
     return start_menu_apps()

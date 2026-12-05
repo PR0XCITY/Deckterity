@@ -30,6 +30,7 @@ def test_registry_covers_the_spec_table() -> None:
         "mic.toggle": "button",
         "app.mute_toggle": "button",
         "app.launch": "button",
+        "app.open_store": "button",
         "keys.hotkey": "button",
         "url.open": "button",
         "obs.scene": "button",
@@ -136,3 +137,23 @@ def test_radio_and_script_actions() -> None:
 def test_script_names_are_bounded(nm: str) -> None:
     with pytest.raises(ValidationError):
         bind_action("script.run", {"name": nm})
+
+
+def test_store_app_action() -> None:
+    aid = "Claude_pzs8sxrjxfjjc!Claude"
+    assert run("app.open_store", {"app_id": aid}) == [BackendCall("launch_store_app", (aid,))]
+
+
+@pytest.mark.parametrize(
+    "aid",
+    [
+        "Claude",
+        "Claude_pzs8sxrjxfjjc",
+        "a_pzs8sxrjxfjjc!x",
+        "x y_pzs8sxrjxfjjc!A",
+        "C:_pzs8sxrjxfjjc!A",
+    ],
+)
+def test_store_app_ids_are_bounded(aid: str) -> None:
+    with pytest.raises(ValidationError):
+        bind_action("app.open_store", {"app_id": aid})

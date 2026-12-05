@@ -217,4 +217,4 @@ def test_editor_refuses_invalid_deck(tmp_path: Path) -> None:
 
 def test_installed_apps_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli.sys, "platform", "linux")
-    assert cli.installed_apps() == []
+    assert cli.installed_apps() == cli.InstalledApps({}, {})
