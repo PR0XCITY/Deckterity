@@ -27,16 +27,16 @@ The phone never sends commands. It sends the id of the button you pressed, and t
 Download `deckterity.exe` and `deckterity.apk` from the [latest release](https://github.com/PR0XCITY/Deckterity/releases/latest), install the APK on the phone, then on the PC:
 
 ```powershell
-.\deckterity.exe             # starts the agent in the background, in the taskbar tray
-.\deckterity.exe shortcut    # adds "Deckterity" and "Deckterity Editor" to the Start Menu and Desktop
+.\deckterity.exe             # opens the editor and starts Deckterity in the background
+.\deckterity.exe shortcut    # adds "Deckterity" to the Start Menu and Desktop
 ```
 
-The agent keeps running after you close the terminal. Click the tray icon to open the editor, where you can:
+Opening Deckterity is all you need. It starts the agent in the background, so the phone connects on its own, and opens the editor, where you can:
 
 - **Pair a phone**: shows the QR code. Scan it with the app, check that both screens show the same code, then press Approve.
 - Add buttons, apps and scripts. Saved changes show up on the phone right away.
 
-Right-click the tray icon for **Start with Windows** (start the agent when you sign in) and **Quit**.
+Closing the editor leaves the agent running in the taskbar tray, so the phone stays connected. Right-click the tray icon for **Open editor**, **Start with Windows** and **Quit**.
 
 Only one agent runs at a time. The terminal commands (`pair`, `run`, `editor`, `devices`, `revoke`) still work for headless use.
 
