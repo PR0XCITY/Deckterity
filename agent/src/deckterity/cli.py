@@ -261,9 +261,9 @@ def build_parser() -> argparse.ArgumentParser:
     pr = sp.add_parser("pair", help="pair a new phone")
     pr.add_argument("--no-window", action="store_true", help="only show the QR in the terminal")
     sp.add_parser("run", help="run the agent server")
-    sp.add_parser("tray", help="run the agent in the background with a tray icon (the default)")
-    sp.add_parser("editor", help="open the deck editor window")
-    sp.add_parser("shortcut", help="add Deckterity shortcuts to the Start Menu and Desktop")
+    sp.add_parser("editor", help="open the editor and start Deckterity in the background (default)")
+    sp.add_parser("tray", help="run only the background agent with its tray icon")
+    sp.add_parser("shortcut", help="add Deckterity to the Start Menu and Desktop")
     cc = sp.add_parser("check-config", help="validate a deck config file")
     cc.add_argument("path", nargs="?", type=Path, help="defaults to deck.toml in the agent home")
     sp.add_parser("devices", help="list paired devices")
@@ -300,11 +300,24 @@ def cmd_editor(se: Settings, ou: TextIO) -> int:
         ou.write(f"{dp} is invalid, fix it before editing:\n")
         write_errors(e.errors, ou)
         return 2
+    if sys.platform == "win32" and start_in_background():
+        ou.write("Opening the Deckterity editor. Deckterity keeps running in the taskbar tray.\n")
+        return 0
     from deckterity.editor.pairing import EditorPairing  # noqa: PLC0415
     from deckterity.editor.window import run_editor  # noqa: PLC0415
 
     run_editor(dp, ensure_scripts_dir(se.home), installed_apps(), EditorPairing(se))
     return 0
+
+
+def start_in_background() -> bool:
+    from deckterity.background import ensure_agent, has_console, spawn_detached  # noqa: PLC0415
+
+    if has_console():
+        spawn_detached(launch_args("editor"))
+        return True
+    ensure_agent(launch_args("tray"))
+    return False
 
 
 def shortcut_target(fz: bool, ex: Path, cm: str = "editor") -> tuple[Path, str]:
@@ -325,10 +338,8 @@ def cmd_shortcut(ou: TextIO) -> int:
         return 1
     from deckterity.shortcuts import Launch, create_shortcuts  # noqa: PLC0415
 
-    fz, ex = getattr(sys, "frozen", False), Path(sys.executable)
-    ed = Launch(*shortcut_target(fz, ex), "Customize the Deckterity phone deck")
-    ty = Launch(*shortcut_target(fz, ex, "tray"), "Run Deckterity in the background")
-    for p in create_shortcuts(ed, ty, Path.home()):
+    tg, ar = shortcut_target(getattr(sys, "frozen", False), Path(sys.executable))
+    for p in create_shortcuts(Launch(tg, ar, "Open Deckterity"), Path.home()):
         ou.write(f"Created {p}\n")
     return 0
 
@@ -362,7 +373,7 @@ def manage_devices(se: Settings, ar: argparse.Namespace, ou: TextIO) -> int:
 
 
 APP_COMMANDS: dict[str | None, Callable[[Settings, TextIO], int]] = {
-    None: cmd_tray,
+    None: cmd_editor,
     "tray": cmd_tray,
     "run": run_agent,
     "editor": cmd_editor,

@@ -11,8 +11,8 @@ from typing import Any
 import pythoncom
 from win32com.client import Dispatch
 
-EDITOR_LINK = "Deckterity Editor.lnk"
-TRAY_LINK = "Deckterity.lnk"
+APP_LINK = "Deckterity.lnk"
+OLD_LINK = "Deckterity Editor.lnk"
 FOLDERS = ("Programs", "Desktop")
 STARTUP_DIR = ("Microsoft", "Windows", "Start Menu", "Programs", "Startup")
 
@@ -33,28 +33,28 @@ def write_link(sh: Any, p: Path, la: Launch, wd: Path) -> None:
     lk.Save()
 
 
-def write_shortcuts(ed: Launch, ty: Launch, wd: Path) -> list[Path]:
+def write_shortcuts(la: Launch, wd: Path) -> list[Path]:
     sh = Dispatch("WScript.Shell")
     out: list[Path] = []
     for fn in FOLDERS:
         dr = Path(str(sh.SpecialFolders(fn)))
-        for nm, la in ((EDITOR_LINK, ed), (TRAY_LINK, ty)):
-            write_link(sh, dr / nm, la, wd)
-            out.append(dr / nm)
+        (dr / OLD_LINK).unlink(missing_ok=True)
+        write_link(sh, dr / APP_LINK, la, wd)
+        out.append(dr / APP_LINK)
     return out
 
 
-def create_shortcuts(ed: Launch, ty: Launch, wd: Path) -> list[Path]:
+def create_shortcuts(la: Launch, wd: Path) -> list[Path]:
     pythoncom.CoInitialize()
     try:
-        return write_shortcuts(ed, ty, wd)
+        return write_shortcuts(la, wd)
     finally:
         gc.collect()
         pythoncom.CoUninitialize()
 
 
 def startup_link() -> Path:
-    return Path(os.environ["APPDATA"]).joinpath(*STARTUP_DIR, TRAY_LINK)
+    return Path(os.environ["APPDATA"]).joinpath(*STARTUP_DIR, APP_LINK)
 
 
 def write_startup(ty: Launch, wd: Path) -> None:

@@ -64,6 +64,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 "src/deckterity/shortcuts.py" = ["E402"]
 "src/deckterity/power.py" = ["E402"]
 "src/deckterity/tray.py" = ["E402"]
+"src/deckterity/background.py" = ["E402"]
 "tests/**" = ["S101", "S104", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.mypy]
@@ -81,6 +82,7 @@ module = [
     "deckterity.shortcuts",
     "deckterity.power",
     "deckterity.tray",
+    "deckterity.background",
 ]
 disallow_untyped_calls = false
 
@@ -102,6 +104,7 @@ omit = [
     "*/deckterity/power.py",
     "*/deckterity/editor/window.py",
     "*/deckterity/tray.py",
+    "*/deckterity/background.py",
     "*/deckterity/editor/pair_view.py",
 ]
 

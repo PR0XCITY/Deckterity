@@ -221,8 +221,9 @@ def test_installed_apps_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.installed_apps() == cli.InstalledApps({}, {})
 
 
-def test_no_command_opens_the_tray() -> None:
+def test_no_command_opens_the_editor() -> None:
     assert cli.build_parser().parse_args([]).command is None
+    assert cli.APP_COMMANDS[None] is cli.cmd_editor
     assert cli.build_parser().parse_args(["tray"]).command == "tray"
 
 

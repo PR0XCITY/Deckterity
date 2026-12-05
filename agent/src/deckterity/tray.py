@@ -2,7 +2,6 @@ import sys
 
 assert sys.platform == "win32"  # noqa: S101
 
-import ctypes
 import subprocess
 import threading
 from pathlib import Path
@@ -10,23 +9,19 @@ from typing import Any, TextIO
 
 import pystray
 import win32api
-import win32event
-import winerror
 from PIL import Image, ImageDraw
 
+from deckterity.background import claim_instance, has_console, spawn_detached
 from deckterity.cli import launch_args, shortcut_target
 from deckterity.service import AgentService
 from deckterity.settings import Settings
 from deckterity.shortcuts import Launch, set_startup, startup_link
 
-MUTEX_NAME = "Local\\DeckterityAgent"
 TITLE = "Deckterity"
 ICON_PX = 64
 ACCENT = (124, 156, 255, 255)
 TILE = (16, 20, 34, 255)
 STATUS_POLL_S = 2.0
-MB_ICONINFORMATION = 0x40
-DETACHED = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
 
 
 def draw_icon() -> Image.Image:
@@ -38,32 +33,6 @@ def draw_icon() -> Image.Image:
             x, y = 13 + c * 14, 20 + r * 14
             dr.rounded_rectangle((x, y, x + 10, y + 10), radius=3, fill=TILE)
     return im
-
-
-def has_console() -> bool:
-    return bool(ctypes.windll.kernel32.GetConsoleWindow())
-
-
-def message_box(tx: str) -> None:
-    ctypes.windll.user32.MessageBoxW(None, tx, TITLE, MB_ICONINFORMATION)
-
-
-def claim_instance() -> Any:
-    h = win32event.CreateMutex(None, False, MUTEX_NAME)
-    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
-        return None
-    return h
-
-
-def spawn_detached(ar: list[str]) -> None:
-    subprocess.Popen(  # noqa: S603
-        ar,
-        creationflags=DETACHED,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-    )
 
 
 def tray_launch() -> Launch:
@@ -100,7 +69,7 @@ class TrayApp:
         if self._service.error is not None:
             ic.notify(self._service.status, TITLE)
         else:
-            ic.notify("Running in the background. Click the tray icon to open the editor.", TITLE)
+            ic.notify("Deckterity is running. Your phone can connect now.", TITLE)
         st = self._service.status
         while not self._quit.wait(STATUS_POLL_S):
             if self._service.status != st:
@@ -133,7 +102,7 @@ def run_tray(se: Settings, ou: TextIO) -> int:
         return 0
     mx = claim_instance()
     if mx is None:
-        message_box("Deckterity is already running. Find it in the taskbar tray.")
+        ou.write("Deckterity is already running.\n")
         return 0
     TrayApp(AgentService(se)).run()
     win32api.CloseHandle(mx)
