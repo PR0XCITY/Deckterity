@@ -19,7 +19,11 @@ dependencies = [
     "winrt-runtime>=3.2; sys_platform == 'win32'",
     "winrt-Windows.Foundation>=3.2; sys_platform == 'win32'",
     "winrt-Windows.Media.Control>=3.2; sys_platform == 'win32'",
+    "qrcode[png]>=8",
 ]
+
+[project.scripts]
+deckterity = "deckterity.cli:main"
 
 [dependency-groups]
 dev = [
@@ -46,7 +50,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PL"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004"]
+"tests/**" = ["S101", "S104", "S105", "S106", "PLR2004"]
 
 [tool.mypy]
 python_version = "3.12"
