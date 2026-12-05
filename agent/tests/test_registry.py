@@ -140,15 +140,15 @@ def test_script_names_are_bounded(nm: str) -> None:
 
 
 def test_store_app_action() -> None:
-    aid = "Claude_pzs8sxrjxfjjc!Claude"
+    aid = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"
     assert run("app.open_store", {"app_id": aid}) == [BackendCall("launch_store_app", (aid,))]
 
 
 @pytest.mark.parametrize(
     "aid",
     [
-        "Claude",
-        "Claude_pzs8sxrjxfjjc",
+        "Spotify",
+        "SpotifyAB.SpotifyMusic_zpdnekdrzrea0",
         "a_pzs8sxrjxfjjc!x",
         "x y_pzs8sxrjxfjjc!A",
         "C:_pzs8sxrjxfjjc!A",

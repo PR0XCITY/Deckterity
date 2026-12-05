@@ -197,7 +197,7 @@ Android unit: QR parser (valid, wrong scheme, missing field, bad fp length), pin
 
 ## 12. CI and release
 
-`ci.yml` on push and PR: agent job (ubuntu, the agent command from CLAUDE.md), agent-windows job (install, import every module, registry builds with WindowsBackend constructed but not invoked), android job (JDK 17, gradle command), security job (gitleaks, `semgrep ci` with p/default p/python p/kotlin p/secrets, Trivy fs HIGH and CRITICAL failing the build, pip-audit). Dependabot for pip/uv, gradle and github-actions, weekly.
+`ci.yml` on push and PR: agent job (ubuntu, the full agent check command), agent-windows job (install, import every module, registry builds with WindowsBackend constructed but not invoked), android job (JDK 17, gradle command), security job (gitleaks, `semgrep ci` with p/default p/python p/kotlin p/secrets, Trivy fs HIGH and CRITICAL failing the build, pip-audit). Dependabot for pip/uv, gradle and github-actions, weekly.
 
 `release.yml` on tag `v*`: PyInstaller onefile `deckterity.exe` on windows-latest; signed release APK from secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; `SHA256SUMS.txt`; upload all to the GitHub Release.
 
