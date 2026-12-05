@@ -14,7 +14,7 @@ Turn an old Android phone (no root) into a secure, Stream Deck style control pan
 ```mermaid
 flowchart LR
     P[Android phone<br/>Compose app, Keystore key] -- "mTLS WebSocket<br/>item ids and values only" --> A[Windows agent<br/>tray icon]
-    P -. "QR + SAS pairing<br/>pinned TLS, 120 s" .-> Q[Pair a phone<br/>from the tray]
+    P -. "QR + SAS pairing<br/>pinned TLS, 120 s" .-> Q[Pair a phone<br/>in the editor]
     E[deckterity editor] -- writes --> D[(deck.toml)]
     D -- hot reload --> A
     A --> W[Windows: media keys, volume, mic,<br/>apps, scripts, Wi-Fi, Bluetooth, OBS]
@@ -31,12 +31,12 @@ Download `deckterity.exe` and `deckterity.apk` from the [latest release](https:/
 .\deckterity.exe shortcut    # adds "Deckterity" and "Deckterity Editor" to the Start Menu and Desktop
 ```
 
-The agent keeps running after you close the terminal. Right-click the tray icon to:
+The agent keeps running after you close the terminal. Click the tray icon to open the editor, where you can:
 
 - **Pair a phone**: shows the QR code. Scan it with the app, check that both screens show the same code, then press Approve.
-- **Open editor**: add buttons, apps and scripts. Saved changes show up on the phone right away.
-- **Start with Windows**: start the agent automatically when you sign in.
-- **Quit**: stop the agent.
+- Add buttons, apps and scripts. Saved changes show up on the phone right away.
+
+Right-click the tray icon for **Start with Windows** (start the agent when you sign in) and **Quit**.
 
 Only one agent runs at a time. The terminal commands (`pair`, `run`, `editor`, `devices`, `revoke`) still work for headless use.
 

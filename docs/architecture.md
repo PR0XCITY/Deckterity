@@ -11,7 +11,7 @@ flowchart LR
     end
     subgraph PC[Windows PC]
         AG[Agent session server<br/>tray, or deckterity run]
-        PR[Pairing server<br/>tray, or deckterity pair]
+        PR[Pairing server<br/>editor, or deckterity pair]
         ED[deckterity editor]
         DK[(deck.toml)]
         DB[(deckterity.db)]
