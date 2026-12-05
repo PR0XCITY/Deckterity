@@ -199,10 +199,22 @@ async def test_run_refuses_invalid_deck(tmp_path: Path) -> None:
 def test_platform_runtime_on_windows(tmp_path: Path) -> None:
     rt = cli.platform_runtime(load_settings(env_for(tmp_path)))
     assert type(rt.backend).__name__ == "WindowsBackend"
-    assert [p.name for p in rt.providers] == ["audio", "media", "system", "obs"]
+    assert [p.name for p in rt.providers] == ["audio", "media", "radio", "system", "obs"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="non-Windows guard")
 def test_platform_runtime_requires_windows(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         cli.platform_runtime(load_settings(env_for(tmp_path)))
+
+
+def test_editor_refuses_invalid_deck(tmp_path: Path) -> None:
+    (tmp_path / "deck.toml").write_text("[[page]]\n", encoding="utf-8")
+    ou = io.StringIO()
+    assert cli.cmd_editor(load_settings(env_for(tmp_path)), ou) == 2
+    assert "fix it before editing" in ou.getvalue()
+
+
+def test_installed_apps_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    assert cli.installed_apps() == []

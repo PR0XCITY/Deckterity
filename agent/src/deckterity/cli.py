@@ -18,6 +18,7 @@ from deckterity.log import configure_logging, get_logger
 from deckterity.pairing import Approver, PairingService, PairInvite, b64url
 from deckterity.pki import default_vault, load_or_create_pki, server_tls_context
 from deckterity.qr import close_window, render_ascii, render_png, show_window
+from deckterity.scripts import ensure_scripts_dir
 from deckterity.server import SessionServer
 from deckterity.settings import Settings, load_settings
 from deckterity.state.hub import StateHub, StateProvider, SystemProvider
@@ -115,9 +116,15 @@ def platform_runtime(se: Settings) -> Runtime:
     ps: list[StateProvider] = [SystemProvider(), ObsProvider(ob)]
     if sys.platform == "win32":
         from deckterity.actions.windows import WindowsBackend  # noqa: PLC0415
-        from deckterity.state.windows import AudioProvider, MediaProvider  # noqa: PLC0415
+        from deckterity.state.windows import (  # noqa: PLC0415
+            AudioProvider,
+            MediaProvider,
+            RadioProvider,
+        )
 
-        return Runtime(WindowsBackend(ob), [AudioProvider(), MediaProvider(), *ps])
+        sd = ensure_scripts_dir(se.home)
+        pv: list[StateProvider] = [AudioProvider(), MediaProvider(), RadioProvider(), *ps]
+        return Runtime(WindowsBackend(ob, sd), pv)
     raise SystemExit("deckterity run needs Windows")
 
 
@@ -228,6 +235,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr = sp.add_parser("pair", help="pair a new phone")
     pr.add_argument("--no-window", action="store_true", help="only show the QR in the terminal")
     sp.add_parser("run", help="run the agent server")
+    sp.add_parser("editor", help="open the deck editor window")
     cc = sp.add_parser("check-config", help="validate a deck config file")
     cc.add_argument("path", nargs="?", type=Path, help="defaults to deck.toml in the agent home")
     sp.add_parser("devices", help="list paired devices")
@@ -244,6 +252,28 @@ def utf8_stdout() -> TextIO:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     return sys.stdout
+
+
+def installed_apps() -> list[tuple[str, str]]:
+    if sys.platform != "win32":
+        return []
+    from deckterity.editor.apps import installed_apps as start_menu_apps  # noqa: PLC0415
+
+    return start_menu_apps()
+
+
+def cmd_editor(se: Settings, ou: TextIO) -> int:
+    dp = ensure_deck_file(se.home)
+    try:
+        load_deck(dp)
+    except ConfigError as e:
+        ou.write(f"{dp} is invalid, fix it before editing:\n")
+        write_errors(e.errors, ou)
+        return 2
+    from deckterity.editor.window import run_editor  # noqa: PLC0415
+
+    run_editor(dp, ensure_scripts_dir(se.home), installed_apps())
+    return 0
 
 
 def run_agent(se: Settings, ou: TextIO) -> int:
@@ -277,4 +307,6 @@ def main(av: list[str] | None = None, ev: Mapping[str, str] | None = None) -> in
         return cmd_check_config(ar.path or se.home / DECK_FILE, ou)
     if ar.command == "run":
         return run_agent(se, ou)
+    if ar.command == "editor":
+        return cmd_editor(se, ou)
     return manage_devices(se, ar, ou)
