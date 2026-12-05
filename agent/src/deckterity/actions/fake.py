@@ -1,6 +1,8 @@
 import threading
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from deckterity.actions.backend import MouseButton
 
 
 class FakeActionError(RuntimeError):
@@ -9,10 +11,8 @@ class FakeActionError(RuntimeError):
 
 @dataclass(frozen=True)
 class BackendCall:
-    kind: str
-    action: str | None = None
-    args: Mapping[str, object] = field(default_factory=dict)
-    value: object = None
+    method: str
+    args: tuple[object, ...] = ()
 
 
 class FakeBackend:
@@ -21,23 +21,50 @@ class FakeBackend:
         self.calls: list[BackendCall] = []
         self._lock = threading.Lock()
 
-    def _record(self, c: BackendCall) -> None:
+    def _record(self, mt: str, *ar: object) -> None:
+        if mt in self.failing:
+            raise FakeActionError(mt)
         with self._lock:
-            self.calls.append(c)
+            self.calls.append(BackendCall(mt, ar))
 
-    def run_action(self, ac: str, ar: Mapping[str, object], v: int | None) -> None:
-        if ac in self.failing:
-            raise FakeActionError(ac)
-        self._record(BackendCall("action", ac, dict(ar), v))
+    def send_keys(self, vk: Sequence[int]) -> None:
+        self._record("send_keys", tuple(vk))
+
+    def set_master_volume(self, v: int) -> None:
+        self._record("set_master_volume", v)
+
+    def toggle_mic_mute(self) -> None:
+        self._record("toggle_mic_mute")
+
+    def toggle_app_mute(self, pr: str) -> None:
+        self._record("toggle_app_mute", pr)
+
+    def launch(self, pt: str) -> None:
+        self._record("launch", pt)
+
+    def open_url(self, u: str) -> None:
+        self._record("open_url", u)
+
+    def lock(self) -> None:
+        self._record("lock")
+
+    def obs_scene(self, nm: str) -> None:
+        self._record("obs_scene", nm)
+
+    def obs_toggle_record(self) -> None:
+        self._record("obs_toggle_record")
+
+    def obs_toggle_stream(self) -> None:
+        self._record("obs_toggle_stream")
 
     def pointer(self, dx: int, dy: int) -> None:
-        self._record(BackendCall("pointer", value=(dx, dy)))
+        self._record("pointer", dx, dy)
 
-    def click(self, b: str) -> None:
-        self._record(BackendCall("click", value=b))
+    def click(self, b: MouseButton) -> None:
+        self._record("click", b)
 
     def scroll(self, dy: int) -> None:
-        self._record(BackendCall("scroll", value=dy))
+        self._record("scroll", dy)
 
     def text(self, s: str) -> None:
-        self._record(BackendCall("text", value=s))
+        self._record("text", s)
