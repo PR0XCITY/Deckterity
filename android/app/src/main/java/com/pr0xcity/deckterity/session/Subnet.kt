@@ -1,12 +1,17 @@
 package com.pr0xcity.deckterity.session
 
-data class Lan(val ip: Int, val prefix: Int, val gateway: Int?)
+data class Lan(val ip: Int, val prefix: Int, val gateway: Int?, val wifi: Boolean = false)
 
 object Subnet {
     const val MIN_PREFIX = 22
     private const val BITS = 32
     private const val OCTET = 0xFF
     private const val OCTETS = 4
+    private const val TEN = 10
+    private const val B172 = 172
+    private const val B192 = 192
+    private const val B168 = 168
+    private val B172_RANGE = 16..31
 
     fun mask(pf: Int): Int = if (pf <= 0) 0 else -1 shl (BITS - pf)
 
@@ -52,13 +57,29 @@ object Subnet {
         return out
     }
 
-    fun pick(cs: List<String>, ln: Lan?): String? {
-        if (ln != null) {
+    fun inAny(ip: Int, ls: List<Lan>): Lan? {
+        for (ln in ls) if (same(ip, ln.ip, ln.prefix)) return ln
+        return null
+    }
+
+    fun order(cs: List<String>, ls: List<Lan>): List<String> {
+        val near = ArrayList<String>()
+        val far = ArrayList<String>()
+        for (ln in ls) {
             for (c in cs) {
                 val v = parse(c) ?: continue
-                if (same(v, ln.ip, ln.prefix)) return c
+                if (same(v, ln.ip, ln.prefix) && c !in near) near.add(c)
             }
         }
-        return cs.firstOrNull()
+        for (c in cs) if (c !in near && c !in far && parse(c) != null) far.add(c)
+        return near + far
+    }
+
+    fun pick(cs: List<String>, ls: List<Lan>): String? = order(cs, ls).firstOrNull()
+
+    fun isPrivate(ip: Int): Boolean {
+        val a = (ip ushr (Byte.SIZE_BITS * 3)) and OCTET
+        val b = (ip ushr (Byte.SIZE_BITS * 2)) and OCTET
+        return a == TEN || (a == B172 && b in B172_RANGE) || (a == B192 && b == B168)
     }
 }

@@ -19,6 +19,7 @@ import java.security.ProviderException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.UUID
+import javax.net.SocketFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,15 +36,22 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
     val state: StateFlow<PairState> = current.asStateFlow()
 
     @Synchronized
-    fun start(iv: PairInvite) {
+    fun connecting() {
+        listener?.abandon()
+        listener = null
+        current.value = PairState.Connecting
+    }
+
+    @Synchronized
+    fun start(iv: PairInvite, host: String, sf: SocketFactory) {
         listener?.abandon()
         current.value = PairState.Connecting
 
-        val ul = HttpUrl.Builder().scheme("https").host(iv.host).port(iv.pairPort).addPathSegment("pair").build()
+        val ul = HttpUrl.Builder().scheme("https").host(host).port(iv.pairPort).addPathSegment("pair").build()
         val tm = PinnedTrustManager(iv.fp)
-        val ls = PairListener(iv, tm)
+        val ls = PairListener(iv, host, tm)
         listener = ls
-        TlsClients.pairing(tm).newWebSocket(Request.Builder().url(ul).build(), ls)
+        TlsClients.pairing(tm).newBuilder().socketFactory(sf).build().newWebSocket(Request.Builder().url(ul).build(), ls)
     }
 
     @Synchronized
@@ -57,7 +65,11 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
         current.value = PairState.Failed(f)
     }
 
-    private inner class PairListener(private val iv: PairInvite, private val tm: PinnedTrustManager) : WebSocketListener() {
+    private inner class PairListener(
+        private val iv: PairInvite,
+        private val host: String,
+        private val tm: PinnedTrustManager,
+    ) : WebSocketListener() {
         private var socket: WebSocket? = null
         private var clientSpki: ByteArray? = null
         private var expected: String? = null
@@ -139,7 +151,7 @@ class PairingClient(private val keys: ClientKeyStore, private val deviceName: St
             if (!certMatches(der, cl) || !isUuid(m.deviceId)) return fail(PairFailure.MISMATCH)
 
             finished = true
-            val pc = PairedPc(iv.host, iv.mainPort, B64.url(iv.fp), iv.pcName, m.deviceId, B64.std(der))
+            val pc = PairedPc(host, iv.mainPort, B64.url(iv.fp), iv.pcName, m.deviceId, B64.std(der))
             current.value = PairState.Paired(pc)
             ws.close(NORMAL_CLOSURE, null)
         }

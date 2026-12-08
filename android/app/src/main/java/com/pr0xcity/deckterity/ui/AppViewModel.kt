@@ -10,6 +10,7 @@ import com.pr0xcity.deckterity.net.ClientKeyManager
 import com.pr0xcity.deckterity.pair.DeviceName
 import com.pr0xcity.deckterity.pair.InviteParser
 import com.pr0xcity.deckterity.pair.PairFailure
+import com.pr0xcity.deckterity.pair.PairInvite
 import com.pr0xcity.deckterity.pair.PairState
 import com.pr0xcity.deckterity.pair.PairingClient
 import com.pr0xcity.deckterity.session.FirstFinder
@@ -17,6 +18,7 @@ import com.pr0xcity.deckterity.session.LanProbe
 import com.pr0xcity.deckterity.session.LocalNetwork
 import com.pr0xcity.deckterity.session.NsdFinder
 import com.pr0xcity.deckterity.session.SessionClient
+import com.pr0xcity.deckterity.session.Subnet
 import com.pr0xcity.deckterity.store.PairedPc
 import com.pr0xcity.deckterity.store.PairingStore
 import com.pr0xcity.deckterity.store.pairingData
@@ -25,6 +27,7 @@ import java.security.GeneralSecurityException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,11 +39,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = PairingStore(app.pairingData)
     private val keys = ClientKeyStore()
     private val net = LocalNetwork(app)
-    private val finder = FirstFinder(listOf(NsdFinder(app, net), LanProbe(net)))
+    private val probe = LanProbe(net)
+    private val finder = FirstFinder(listOf(NsdFinder(app, net), probe))
     private val pairing = PairingClient(keys, DeviceName.from(Build.MODEL))
     private val pairedState = MutableStateFlow<PairedPc?>(null)
     private val readyState = MutableStateFlow(false)
     private val sessionState = MutableStateFlow<SessionClient?>(null)
+    private var invite: PairInvite? = null
+    private var pairJob: Job? = null
 
     val ready: StateFlow<Boolean> = readyState.asStateFlow()
     val paired: StateFlow<PairedPc?> = pairedState.asStateFlow()
@@ -56,10 +62,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (tx == null) return
         val iv = InviteParser.parse(tx) ?: return pairing.reject(PairFailure.INVALID_CODE)
         stopSession()
-        pairing.start(iv)
+        pairJob?.cancel()
+        invite = iv
+        pairing.connecting()
+        pairJob = viewModelScope.launch(block = ::beginPairing)
     }
 
     fun forget() {
+        pairJob?.cancel()
         pairing.cancel()
         stopSession()
         keys.delete()
@@ -67,6 +77,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        pairJob?.cancel()
         pairing.cancel()
         stopSession()
     }
@@ -83,6 +94,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sc = SessionClient(pc, km, finder, store, net)
         sessionState.value = sc
         sc.start(viewModelScope)
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    private suspend fun beginPairing(cs: CoroutineScope) {
+        val iv = invite ?: return
+        val h = pairHost(iv)
+        pairing.start(iv, h, net.socketFactoryFor(h))
+    }
+
+    private suspend fun pairHost(iv: PairInvite): String {
+        val cs = Subnet.order(iv.hosts, net.lans())
+        for (h in cs) if (probe.answers(h, iv.pairPort)) return h
+        return probe.find("", iv.pairPort, 0)?.host ?: cs.first()
     }
 
     private suspend fun onPairState(ps: PairState) {

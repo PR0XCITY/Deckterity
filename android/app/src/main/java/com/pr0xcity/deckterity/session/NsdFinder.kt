@@ -14,7 +14,7 @@ class NsdFinder(cx: Context, private val net: LocalNetwork) : ServiceFinder {
 
     override suspend fun find(fp: String, port: Int, ms: Long): Endpoint? {
         val d = CompletableDeferred<Endpoint>()
-        val dl = Discovery(manager, Resolver(fp.encodeToByteArray(), net.lan(), d), d)
+        val dl = Discovery(manager, Resolver(fp.encodeToByteArray(), net.lans(), d), d)
         manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, dl)
         try {
             return awaitWithin(d, ms)
@@ -67,13 +67,13 @@ class NsdFinder(cx: Context, private val net: LocalNetwork) : ServiceFinder {
 
     private class Resolver(
         private val fp: ByteArray,
-        private val ln: Lan?,
+        private val ls: List<Lan>,
         private val found: CompletableDeferred<Endpoint>,
     ) : NsdManager.ResolveListener {
         override fun onServiceResolved(si: NsdServiceInfo) {
             val tx = si.attributes[FP_KEY] ?: return
             if (!Pins.same(tx, fp)) return
-            val h = Subnet.pick(addresses(si), ln) ?: return
+            val h = Subnet.pick(addresses(si), ls) ?: return
             found.complete(Endpoint(h, si.port))
         }
 

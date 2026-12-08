@@ -15,28 +15,33 @@ class LanProbe(private val net: LocalNetwork, private val clock: () -> Long = Sy
     private var lastScan = Long.MIN_VALUE / 2
 
     override suspend fun find(fp: String, port: Int, ms: Long): Endpoint? {
-        val ln = net.lan() ?: return null
-        val sf = net.socketFactory()
-        val gw = ln.gateway
-        if (gw != null && gw != ln.ip && open(Subnet.text(gw), port, sf)) return Endpoint(Subnet.text(gw), port)
+        val ls = net.lans()
+        for (ln in ls) {
+            val gw = ln.gateway ?: continue
+            if (gw != ln.ip && answers(Subnet.text(gw), port)) return Endpoint(Subnet.text(gw), port)
+        }
 
         val nw = clock()
         if (nw - lastScan < SCAN_EVERY_MS) return null
         lastScan = nw
-        for (bt in Subnet.hosts(ln).chunked(BATCH)) {
-            val hs = coroutineScope(BatchProbe(bt, port, sf)::run)
-            if (hs != null) return Endpoint(hs, port)
+        for (ln in ls) {
+            for (bt in Subnet.hosts(ln).chunked(BATCH)) {
+                val hs = coroutineScope(BatchProbe(bt, port, net)::run)
+                if (hs != null) return Endpoint(hs, port)
+            }
         }
         return null
     }
 
-    private suspend fun open(h: String, pt: Int, sf: SocketFactory): Boolean =
-        coroutineScope(HostProbe(h, pt, sf)::launch)
+    suspend fun answers(h: String, pt: Int): Boolean = coroutineScope(HostProbe(h, pt, net.socketFactoryFor(h))::launch)
 
-    private class BatchProbe(private val bt: List<Int>, private val pt: Int, private val sf: SocketFactory) {
+    private class BatchProbe(private val bt: List<Int>, private val pt: Int, private val net: LocalNetwork) {
         suspend fun run(cs: CoroutineScope): String? {
             val ds = ArrayList<Deferred<Boolean>>(bt.size)
-            for (h in bt) ds.add(cs.async(Dispatchers.IO, block = HostProbe(Subnet.text(h), pt, sf)::run))
+            for (h in bt) {
+                val tx = Subnet.text(h)
+                ds.add(cs.async(Dispatchers.IO, block = HostProbe(tx, pt, net.socketFactoryFor(tx))::run))
+            }
             val rs = ds.awaitAll()
             for (i in rs.indices) if (rs[i]) return Subnet.text(bt[i])
             return null

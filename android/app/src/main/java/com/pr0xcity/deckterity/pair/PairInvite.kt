@@ -5,7 +5,7 @@ import com.pr0xcity.deckterity.crypto.Pins
 import java.net.URLDecoder
 
 class PairInvite(
-    val host: String,
+    val hosts: List<String>,
     val pairPort: Int,
     val mainPort: Int,
     val fp: ByteArray,
@@ -19,6 +19,7 @@ object InviteParser {
     private const val TOKEN_SIZE = 16
     private const val MAX_NAME = 63
     private const val MAX_PORT = 65_535
+    private const val MAX_HOSTS = 8
     private val KEYS = setOf("v", "h", "p", "m", "fp", "t", "n")
     private val OCTET = "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])"
     private val IPV4 = Regex("$OCTET([.]$OCTET){3}")
@@ -30,8 +31,7 @@ object InviteParser {
         val qs = fields(tx.substring(PREFIX.length)) ?: return null
         if (qs.keys != KEYS || qs["v"] != "1") return null
 
-        val h = qs.getValue("h")
-        if (!IPV4.matches(h)) return null
+        val h = hosts(qs.getValue("h")) ?: return null
         val p = port(qs.getValue("p")) ?: return null
         val m = port(qs.getValue("m")) ?: return null
 
@@ -52,6 +52,13 @@ object InviteParser {
             if (out.put(pr.substring(0, ix), pr.substring(ix + 1)) != null) return null
         }
         return out
+    }
+
+    private fun hosts(s: String): List<String>? {
+        val hs = s.split(',')
+        if (hs.size > MAX_HOSTS || hs.toSet().size != hs.size) return null
+        for (h in hs) if (!IPV4.matches(h)) return null
+        return hs
     }
 
     private fun port(s: String): Int? {

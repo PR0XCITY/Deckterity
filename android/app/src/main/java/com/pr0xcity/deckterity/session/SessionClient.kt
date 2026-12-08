@@ -131,7 +131,7 @@ class SessionClient(
     private suspend fun connect(ls: SessionListener): Int {
         linkState.value = Link.Connecting
         val ul = HttpUrl.Builder().scheme("https").host(paired.host).port(paired.port).addPathSegment("v1").build()
-        val hc = http.newBuilder().socketFactory(net.socketFactory()).build()
+        val hc = http.newBuilder().socketFactory(net.socketFactoryFor(paired.host)).build()
         val ws = hc.newWebSocket(Request.Builder().url(ul).build(), ls)
         socket = ws
         try {
