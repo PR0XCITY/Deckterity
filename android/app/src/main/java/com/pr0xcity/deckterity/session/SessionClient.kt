@@ -48,6 +48,7 @@ class SessionClient(
     km: X509KeyManager,
     private val finder: ServiceFinder,
     private val store: PairingStore,
+    private val net: LocalNetwork,
 ) {
     private val http = TlsClients.session(pc.pin, km)
     private val backoff = Backoff()
@@ -111,9 +112,9 @@ class SessionClient(
     private fun send(m: ClientMessage): Boolean = socket?.send(Codec.encode(m)) ?: false
 
     private suspend fun runLoop(cs: CoroutineScope) {
-        var nsd = false
+        var lost = false
         while (cs.isActive) {
-            if (nsd) relocate()
+            if (lost) relocate()
             val ls = SessionListener()
             val cd = connect(ls)
             if (cd in REFUSALS) {
@@ -122,7 +123,7 @@ class SessionClient(
             }
 
             linkState.value = Link.Connecting
-            nsd = !ls.welcomed && !nsd
+            lost = !ls.welcomed
             delay(backoff.next())
         }
     }
@@ -130,7 +131,8 @@ class SessionClient(
     private suspend fun connect(ls: SessionListener): Int {
         linkState.value = Link.Connecting
         val ul = HttpUrl.Builder().scheme("https").host(paired.host).port(paired.port).addPathSegment("v1").build()
-        val ws = http.newWebSocket(Request.Builder().url(ul).build(), ls)
+        val hc = http.newBuilder().socketFactory(net.socketFactory()).build()
+        val ws = hc.newWebSocket(Request.Builder().url(ul).build(), ls)
         socket = ws
         try {
             while (true) {
@@ -145,7 +147,7 @@ class SessionClient(
     }
 
     private suspend fun relocate() {
-        val ep = finder.find(paired.shortFp, DISCOVERY_MS) ?: return
+        val ep = finder.find(paired.shortFp, paired.port, DISCOVERY_MS) ?: return
         if (ep.host == paired.host && ep.port == paired.port) return
         paired = paired.copy(host = ep.host, port = ep.port)
         store.save(paired)

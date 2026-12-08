@@ -12,6 +12,9 @@ import com.pr0xcity.deckterity.pair.InviteParser
 import com.pr0xcity.deckterity.pair.PairFailure
 import com.pr0xcity.deckterity.pair.PairState
 import com.pr0xcity.deckterity.pair.PairingClient
+import com.pr0xcity.deckterity.session.FirstFinder
+import com.pr0xcity.deckterity.session.LanProbe
+import com.pr0xcity.deckterity.session.LocalNetwork
 import com.pr0xcity.deckterity.session.NsdFinder
 import com.pr0xcity.deckterity.session.SessionClient
 import com.pr0xcity.deckterity.store.PairedPc
@@ -32,7 +35,8 @@ import kotlinx.coroutines.launch
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = PairingStore(app.pairingData)
     private val keys = ClientKeyStore()
-    private val finder = NsdFinder(app)
+    private val net = LocalNetwork(app)
+    private val finder = FirstFinder(listOf(NsdFinder(app, net), LanProbe(net)))
     private val pairing = PairingClient(keys, DeviceName.from(Build.MODEL))
     private val pairedState = MutableStateFlow<PairedPc?>(null)
     private val readyState = MutableStateFlow(false)
@@ -76,7 +80,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         stopSession()
         val km = keyManager(pc) ?: return store.clear()
-        val sc = SessionClient(pc, km, finder, store)
+        val sc = SessionClient(pc, km, finder, store, net)
         sessionState.value = sc
         sc.start(viewModelScope)
     }
