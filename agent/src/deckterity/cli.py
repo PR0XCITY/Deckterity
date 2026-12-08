@@ -102,7 +102,8 @@ async def open_pairing(se: Settings, ap: Approver) -> OpenPairing:
     except BaseException:
         st.close()
         raise
-    iv = PairInvite(lan_host(se.bind), pt, se.port, pk.server_spki_sha256, sv.token, pc)
+    hs = tuple(advertised_addresses(se.bind)) or (lan_host(se.bind),)
+    iv = PairInvite(hs, pt, se.port, pk.server_spki_sha256, sv.token, pc)
     return OpenPairing(sv, st, iv.uri(), pc)
 
 

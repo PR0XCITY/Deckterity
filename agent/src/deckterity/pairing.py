@@ -28,6 +28,7 @@ from deckterity.store import DeviceStore
 
 PAIR_LABEL = b"deckterity-pair-v1"
 PAIR_PATH = "/pair"
+MAX_INVITE_HOSTS = 8
 TOKEN_BYTES = 16
 MAX_FRAME = 4096
 OPEN_TIMEOUT_S = 5.0
@@ -89,7 +90,7 @@ def b64decode_strict(s: str) -> bytes:
 
 @dataclass(frozen=True)
 class PairInvite:
-    host: str
+    hosts: tuple[str, ...]
     pair_port: int
     main_port: int
     fp: bytes
@@ -100,13 +101,14 @@ class PairInvite:
         qs = urlencode(
             {
                 "v": 1,
-                "h": self.host,
+                "h": ",".join(self.hosts[:MAX_INVITE_HOSTS]),
                 "p": self.pair_port,
                 "m": self.main_port,
                 "fp": b64url(self.fp),
                 "t": b64url(self.token),
                 "n": self.pc_name,
             },
+            safe=",",
             quote_via=quote,
         )
         return f"deckterity://pair?{qs}"

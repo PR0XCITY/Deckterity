@@ -10,6 +10,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from websockets.exceptions import ConnectionClosedError, InvalidStatus
 
 from deckterity.pairing import (
+    MAX_INVITE_HOSTS,
     PairConfig,
     PairDeniedError,
     PairingService,
@@ -278,13 +279,13 @@ async def test_client_disconnect_during_approval(
 
 def test_invite_uri_round_trip() -> None:
     fp, tk = bytes(range(32)), bytes(range(16))
-    uri = PairInvite("192.168.1.20", 47822, 47821, fp, tk, "My PC & co").uri()
+    uri = PairInvite(("192.168.1.20", "192.168.137.1"), 47822, 47821, fp, tk, "My PC & co").uri()
     q = parse_invite(uri)
 
-    assert uri.startswith("deckterity://pair?v=1&h=192.168.1.20&p=47822&m=47821&fp=")
+    assert uri.startswith("deckterity://pair?v=1&h=192.168.1.20,192.168.137.1&p=47822&m=47821&fp=")
     assert q == {
         "v": "1",
-        "h": "192.168.1.20",
+        "h": "192.168.1.20,192.168.137.1",
         "p": "47822",
         "m": "47821",
         "fp": b64url(fp),
@@ -294,3 +295,9 @@ def test_invite_uri_round_trip() -> None:
     assert b64url_decode(q["fp"]) == fp
     assert len(q["fp"]) == 43
     assert "=" not in q["t"]
+
+
+def test_invite_caps_the_host_list() -> None:
+    hs = tuple(f"10.0.0.{i}" for i in range(1, 20))
+    q = parse_invite(PairInvite(hs, 47822, 47821, bytes(32), bytes(16), "PC").uri())
+    assert q["h"].split(",") == list(hs[:MAX_INVITE_HOSTS])
