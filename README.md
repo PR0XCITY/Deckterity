@@ -45,9 +45,10 @@ Only one agent runs at a time. The terminal commands (`pair`, `run`, `editor`, `
 The phone and PC only need a direct link, not a router:
 
 - **PC hotspot**: turn on Mobile Hotspot in Windows and join it from the phone.
-- **USB cable**: plug the phone in and turn on **USB tethering** in the phone's Hotspot & tethering settings.
+- **USB cable**: turn on **USB debugging** on the phone (Developer options), plug it in and allow this PC once. Deckterity opens a private tunnel through the cable by itself, so there is nothing else to switch on. It needs `adb` from the Android platform tools; set `DECKTERITY_ADB` if it is not on `PATH` or in the Android SDK folder. If the phone shows as `offline` in `adb devices`, try another port or cable: some USB-C ports and cables do not carry a stable data link.
+- **USB tethering** also works, without developer options: turn it on in the phone's Hotspot & tethering settings.
 
-Pairing and reconnecting work the same on either. The app finds the PC on whichever link it shares with it, and checks the PC's pinned certificate before it trusts it.
+Pairing and reconnecting work the same on all of them. The app finds the PC on whichever link it shares with it, and checks the PC's pinned certificate before it trusts it.
 
 From source: `cd agent; uv sync; uv run deckterity`, then build the app with `cd android; ./gradlew assembleDebug`.
 
