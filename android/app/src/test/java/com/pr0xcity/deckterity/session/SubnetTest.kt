@@ -33,10 +33,25 @@ class SubnetTest {
     @Test
     fun picksTheAddressOnThePhonesNetwork() {
         val cs = listOf("172.20.184.195", "192.168.15.1", "192.168.137.1")
-        assertEquals("192.168.137.1", Subnet.pick(cs, hotspot))
-        assertEquals("172.20.184.195", Subnet.pick(cs, null))
-        assertEquals("172.20.184.195", Subnet.pick(cs, Lan(ip("10.1.1.5"), 24, null)))
-        assertNull(Subnet.pick(emptyList(), hotspot))
+        assertEquals("192.168.137.1", Subnet.pick(cs, listOf(hotspot)))
+        assertEquals("172.20.184.195", Subnet.pick(cs, emptyList()))
+        assertEquals("172.20.184.195", Subnet.pick(cs, listOf(Lan(ip("10.1.1.5"), 24, null))))
+        assertNull(Subnet.pick(emptyList(), listOf(hotspot)))
+    }
+
+    @Test
+    fun ordersAddressesByTheLinksTheyShare() {
+        val usb = Lan(ip("192.168.42.129"), 24, null)
+        val cs = listOf("172.20.184.195", "192.168.42.10", "192.168.137.1", "bad")
+        assertEquals(listOf("192.168.137.1", "192.168.42.10", "172.20.184.195"), Subnet.order(cs, listOf(hotspot, usb)))
+        assertEquals(usb, Subnet.inAny(ip("192.168.42.10"), listOf(hotspot, usb)))
+        assertNull(Subnet.inAny(ip("8.8.8.8"), listOf(hotspot, usb)))
+    }
+
+    @Test
+    fun knowsPrivateRanges() {
+        for (tx in listOf("10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.42.1")) assertTrue(tx, Subnet.isPrivate(ip(tx)))
+        for (tx in listOf("8.8.8.8", "172.32.0.1", "100.64.0.1", "192.169.0.1")) assertFalse(tx, Subnet.isPrivate(ip(tx)))
     }
 
     @Test

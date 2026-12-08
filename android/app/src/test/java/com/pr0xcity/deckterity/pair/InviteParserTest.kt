@@ -14,13 +14,19 @@ class InviteParserTest {
     @Test
     fun parsesValidInvite() {
         val iv = checkNotNull(InviteParser.parse(valid))
-        assertEquals("192.168.1.20", iv.host)
+        assertEquals(listOf("192.168.1.20"), iv.hosts)
         assertEquals(47822, iv.pairPort)
         assertEquals(47821, iv.mainPort)
         assertEquals("GAMING PC", iv.pcName)
         assertEquals(32, iv.fp.size)
         assertEquals(31, iv.fp[31].toInt())
         assertArrayEquals(ByteArray(16, ::byteAt), iv.token)
+    }
+
+    @Test
+    fun parsesSeveralHosts() {
+        val iv = checkNotNull(InviteParser.parse(valid.replace("h=192.168.1.20", "h=192.168.1.20,192.168.137.1,192.168.42.10")))
+        assertEquals(listOf("192.168.1.20", "192.168.137.1", "192.168.42.10"), iv.hosts)
     }
 
     @Test
@@ -46,6 +52,11 @@ class InviteParserTest {
             valid.replace("h=192.168.1.20", "h=192.168.01.20"),
             valid.replace("h=192.168.1.20", "h=192.168.1"),
             valid.replace("h=192.168.1.20", "h=::1"),
+            valid.replace("h=192.168.1.20", "h="),
+            valid.replace("h=192.168.1.20", "h=192.168.1.20,"),
+            valid.replace("h=192.168.1.20", "h=192.168.1.20,192.168.1.20"),
+            valid.replace("h=192.168.1.20", "h=192.168.1.20,evil.example.com"),
+            valid.replace("h=192.168.1.20", "h=" + List(9, ::hostAt).joinToString(",")),
             valid.replace("p=47822", "p=0"),
             valid.replace("p=47822", "p=65536"),
             valid.replace("p=47822", "p=+80"),
@@ -67,4 +78,6 @@ class InviteParserTest {
     }
 
     private fun byteAt(i: Int): Byte = i.toByte()
+
+    private fun hostAt(i: Int): String = "10.0.0.${i + 1}"
 }
