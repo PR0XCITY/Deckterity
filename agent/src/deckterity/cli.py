@@ -26,6 +26,7 @@ from deckterity.settings import Settings, load_settings
 from deckterity.state.hub import StateHub, StateProvider, SystemProvider
 from deckterity.state.obs import ObsProvider
 from deckterity.store import Device, DeviceStore
+from deckterity.usb_bridge import AdbCommand, UsbBridge, find_adb
 
 DB_FILE = "deckterity.db"
 PROBE_ADDR = ("192.0.2.1", 9)
@@ -178,24 +179,35 @@ async def run_server(
     wt = DeckWatcher(dp, sv.set_deck)
     ad: Advertiser | None = None
     rf: asyncio.Task[None] | None = None
+    ub: asyncio.Task[None] | None = None
     try:
         pt = await sv.start(se.bind, se.port, server_tls_context(pk, se.home / "pki", mtls=True))
         wt.start()
         if r.advertise:
             ad = await advertise(pc, se.bind, pt, b64url(pk.server_spki_sha256))
             rf = asyncio.create_task(ad.keep_fresh())
+            ub = start_usb_bridge(se)
         ou.write(f"Deckterity listening on {se.bind}:{pt}\n")
         ou.flush()
         await (sp.wait() if sp is not None else sv.wait_closed())
     finally:
         wt.stop()
-        if rf is not None:
-            rf.cancel()
+        for t in (rf, ub):
+            if t is not None:
+                t.cancel()
         if ad is not None:
             await ad.stop()
         await sv.close()
         st.close()
     return 0
+
+
+def start_usb_bridge(se: Settings) -> "asyncio.Task[None] | None":
+    adb = find_adb()
+    if adb is None:
+        log.info("usb_bridge_unavailable")
+        return None
+    return asyncio.create_task(UsbBridge(AdbCommand(adb), [se.port, se.pair_port]).keep())
 
 
 def advertised_addresses(bd: str) -> list[str]:
