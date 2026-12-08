@@ -185,6 +185,7 @@ source = { editable = "." }
 dependencies = [
     { name = "comtypes", marker = "sys_platform == 'win32'" },
     { name = "cryptography" },
+    { name = "ifaddr" },
     { name = "obsws-python" },
     { name = "pillow", marker = "sys_platform == 'win32'" },
     { name = "psutil" },
@@ -218,6 +219,7 @@ dev = [
 requires-dist = [
     { name = "comtypes", marker = "sys_platform == 'win32'", specifier = ">=1.4" },
     { name = "cryptography", specifier = ">=46" },
+    { name = "ifaddr", specifier = ">=0.2" },
     { name = "obsws-python", specifier = ">=1.8" },
     { name = "pillow", marker = "sys_platform == 'win32'", specifier = ">=11" },
     { name = "psutil", specifier = ">=7" },

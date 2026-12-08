@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import functools
 import io
 import socket
 import sys
@@ -13,7 +14,7 @@ from typing import TextIO
 from deckterity.actions.backend import Backend
 from deckterity.actions.obs import ObsController
 from deckterity.config import DECK_FILE, ConfigError, DeckWatcher, ensure_deck_file, load_deck
-from deckterity.discovery import Advertiser
+from deckterity.discovery import Advertiser, local_ipv4, ordered_addresses
 from deckterity.editor.catalog import InstalledApps
 from deckterity.log import configure_logging, get_logger
 from deckterity.pairing import Approver, PairingService, PairInvite, b64url
@@ -175,16 +176,20 @@ async def run_server(
     sv = SessionServer(st, dk, r.backend, StateHub(r.providers))
     wt = DeckWatcher(dp, sv.set_deck)
     ad: Advertiser | None = None
+    rf: asyncio.Task[None] | None = None
     try:
         pt = await sv.start(se.bind, se.port, server_tls_context(pk, se.home / "pki", mtls=True))
         wt.start()
         if r.advertise:
-            ad = await advertise(pc, lan_host(se.bind), pt, b64url(pk.server_spki_sha256))
+            ad = await advertise(pc, se.bind, pt, b64url(pk.server_spki_sha256))
+            rf = asyncio.create_task(ad.keep_fresh())
         ou.write(f"Deckterity listening on {se.bind}:{pt}\n")
         ou.flush()
         await (sp.wait() if sp is not None else sv.wait_closed())
     finally:
         wt.stop()
+        if rf is not None:
+            rf.cancel()
         if ad is not None:
             await ad.stop()
         await sv.close()
@@ -192,13 +197,18 @@ async def run_server(
     return 0
 
 
-async def advertise(pc: str, ip: str, pt: int, fp: str) -> Advertiser | None:
-    ad = Advertiser(pc, ip, pt, fp)
+def advertised_addresses(bd: str) -> list[str]:
+    if bd not in WILDCARDS:
+        return ordered_addresses(bd, [])
+    return ordered_addresses(lan_host(bd), local_ipv4())
+
+
+async def advertise(pc: str, bd: str, pt: int, fp: str) -> Advertiser:
+    ad = Advertiser(pc, pt, fp, functools.partial(advertised_addresses, bd))
     try:
         await ad.start()
     except OSError as e:
         log.warning("discovery_failed", error_type=type(e).__name__)
-        return None
     return ad
 
 
