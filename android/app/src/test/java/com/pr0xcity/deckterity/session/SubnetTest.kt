@@ -49,6 +49,13 @@ class SubnetTest {
     }
 
     @Test
+    fun triesTheCableTunnelAfterSharedLinks() {
+        val cs = listOf("172.20.184.195", "192.168.137.1")
+        assertEquals(listOf("192.168.137.1", "127.0.0.1", "172.20.184.195"), Subnet.pairCandidates(cs, listOf(hotspot)))
+        assertEquals(listOf("127.0.0.1", "172.20.184.195", "192.168.137.1"), Subnet.pairCandidates(cs, emptyList()))
+    }
+
+    @Test
     fun knowsPrivateRanges() {
         for (tx in listOf("10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.42.1")) assertTrue(tx, Subnet.isPrivate(ip(tx)))
         for (tx in listOf("8.8.8.8", "172.32.0.1", "100.64.0.1", "192.169.0.1")) assertFalse(tx, Subnet.isPrivate(ip(tx)))
