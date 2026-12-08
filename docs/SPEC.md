@@ -52,7 +52,7 @@ Started by `deckterity pair`. Opens a TLS WebSocket listener on `DECKTERITY_PAIR
 QR shown in terminal (ASCII, scannable) and as a PNG window if a display is available:
 
 ```
-deckterity://pair?v=1&h=<lan ip>&p=<pair port>&m=<main port>&fp=<b64url sha256(server SPKI DER)>&t=<b64url 16 random bytes>&n=<urlencoded pc name>
+deckterity://pair?v=1&h=<comma separated IPv4 addresses of the PC, preferred first, at most 8>&p=<pair port>&m=<main port>&fp=<b64url sha256(server SPKI DER)>&t=<b64url 16 random bytes>&n=<urlencoded pc name>
 ```
 
 Flow:

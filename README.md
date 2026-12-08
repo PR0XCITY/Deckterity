@@ -40,6 +40,15 @@ Closing the editor leaves the agent running in the taskbar tray, so the phone st
 
 Only one agent runs at a time. The terminal commands (`pair`, `run`, `editor`, `devices`, `revoke`) still work for headless use.
 
+### No Wi-Fi? Use the hotspot or a cable
+
+The phone and PC only need a direct link, not a router:
+
+- **PC hotspot**: turn on Mobile Hotspot in Windows and join it from the phone.
+- **USB cable**: plug the phone in and turn on **USB tethering** in the phone's Hotspot & tethering settings.
+
+Pairing and reconnecting work the same on either. The app finds the PC on whichever link it shares with it, and checks the PC's pinned certificate before it trusts it.
+
 From source: `cd agent; uv sync; uv run deckterity`, then build the app with `cd android; ./gradlew assembleDebug`.
 
 ## deck.toml guide
