@@ -4,6 +4,7 @@ data class Lan(val ip: Int, val prefix: Int, val gateway: Int?, val wifi: Boolea
 
 object Subnet {
     const val MIN_PREFIX = 22
+    const val LOOPBACK = "127.0.0.1"
     private const val BITS = 32
     private const val OCTET = 0xFF
     private const val OCTETS = 4
@@ -76,6 +77,16 @@ object Subnet {
     }
 
     fun pick(cs: List<String>, ls: List<Lan>): String? = order(cs, ls).firstOrNull()
+
+    fun pairCandidates(cs: List<String>, ls: List<Lan>): List<String> {
+        val od = order(cs, ls)
+        var near = 0
+        for (c in od) {
+            val v = parse(c) ?: continue
+            if (inAny(v, ls) != null) near++
+        }
+        return od.subList(0, near) + LOOPBACK + od.subList(near, od.size)
+    }
 
     fun isPrivate(ip: Int): Boolean {
         val a = (ip ushr (Byte.SIZE_BITS * 3)) and OCTET

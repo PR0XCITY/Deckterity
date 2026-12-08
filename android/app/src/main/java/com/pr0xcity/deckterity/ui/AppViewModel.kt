@@ -39,8 +39,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = PairingStore(app.pairingData)
     private val keys = ClientKeyStore()
     private val net = LocalNetwork(app)
-    private val probe = LanProbe(net)
-    private val finder = FirstFinder(listOf(NsdFinder(app, net), probe))
+    private val probe = LanProbe(net, scan = true)
+    private val finder = FirstFinder(listOf(LanProbe(net, scan = false), NsdFinder(app, net), probe))
     private val pairing = PairingClient(keys, DeviceName.from(Build.MODEL))
     private val pairedState = MutableStateFlow<PairedPc?>(null)
     private val readyState = MutableStateFlow(false)
@@ -104,7 +104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun pairHost(iv: PairInvite): String {
-        val cs = Subnet.order(iv.hosts, net.lans())
+        val cs = Subnet.pairCandidates(iv.hosts, net.lans())
         for (h in cs) if (probe.answers(h, iv.pairPort)) return h
         return probe.find("", iv.pairPort, 0)?.host ?: cs.first()
     }

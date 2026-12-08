@@ -11,10 +11,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-class LanProbe(private val net: LocalNetwork, private val clock: () -> Long = System::currentTimeMillis) : ServiceFinder {
+class LanProbe(
+    private val net: LocalNetwork,
+    private val scan: Boolean,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ServiceFinder {
     private var lastScan = Long.MIN_VALUE / 2
 
     override suspend fun find(fp: String, port: Int, ms: Long): Endpoint? {
+        if (answers(Subnet.LOOPBACK, port)) return Endpoint(Subnet.LOOPBACK, port)
         val ls = net.lans()
         for (ln in ls) {
             val gw = ln.gateway ?: continue
@@ -22,7 +27,7 @@ class LanProbe(private val net: LocalNetwork, private val clock: () -> Long = Sy
         }
 
         val nw = clock()
-        if (nw - lastScan < SCAN_EVERY_MS) return null
+        if (!scan || nw - lastScan < SCAN_EVERY_MS) return null
         lastScan = nw
         for (ln in ls) {
             for (bt in Subnet.hosts(ln).chunked(BATCH)) {
